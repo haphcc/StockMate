@@ -646,6 +646,22 @@ class AppLocalizations {
       isVietnamese ? 'Lệnh của tài khoản đang chọn · cập nhật từ máy chủ' : 'Orders for selected account · synced with server';
   String orderIdToday(String id, String time) =>
       isVietnamese ? '$id  ·  Hôm nay, $time' : '$id  ·  Today, $time';
+  String orderIdWithDate(String id, DateTime? date, String time, {DateTime? now}) {
+    if (date == null) {
+      return time.isEmpty ? id : orderIdToday(id, time);
+    }
+    final local = date.toLocal();
+    final ref = (now ?? DateTime.now()).toLocal();
+    final isSameDay =
+        local.year == ref.year && local.month == ref.month && local.day == ref.day;
+    if (isSameDay) {
+      return orderIdToday(id, time);
+    }
+    final dd = local.day.toString().padLeft(2, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final yyyy = local.year.toString();
+    return time.isEmpty ? '$id  ·  $dd/$mm/$yyyy' : '$id  ·  $dd/$mm/$yyyy, $time';
+  }
   String get filledQty =>
       isVietnamese ? 'ĐÃ KHỚP' : 'FILLED';
 

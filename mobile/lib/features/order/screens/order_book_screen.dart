@@ -86,6 +86,7 @@ class _OrderBookScreenState extends ConsumerState<OrderBookScreen> {
                 time: date == null
                     ? ''
                     : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}',
+                orderDate: date,
                 status: rawStatus,
               );
             }),
@@ -364,7 +365,7 @@ class _OrderBookScreenState extends ConsumerState<OrderBookScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          l10n.orderIdToday(order.id, order.time),
+          l10n.orderIdWithDate(order.id, order.orderDate, order.time),
           style: const TextStyle(color: AppColors.darkTextMuted, fontSize: 10),
         ),
         const SizedBox(height: 14),
@@ -457,9 +458,11 @@ class _OrderPreview {
     required this.quantity,
     required this.filled,
     required this.time,
+    this.orderDate,
     required this.status,
   });
   final String id, symbol, side, price, time;
+  final DateTime? orderDate;
   final int quantity, filled;
   String status;
 }
