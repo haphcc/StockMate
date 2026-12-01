@@ -335,7 +335,8 @@
             "title": "Initial Cash Balance"
           },
           "password": {
-            "minLength": 6,
+            "maxLength": 72,
+            "minLength": 8,
             "title": "Password",
             "type": "string"
           },
@@ -688,7 +689,8 @@
           "password": {
             "anyOf": [
               {
-                "minLength": 6,
+                "maxLength": 72,
+                "minLength": 8,
                 "type": "string"
               },
               {
