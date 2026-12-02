@@ -1,6 +1,7 @@
 """Owner: TV4 - LB. Idempotent watchlist operations scoped to the JWT customer."""
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Query, Response
 
@@ -23,7 +24,7 @@ router = APIRouter()
 def response(
     entry,
     *,
-    data_source: str = "DB",
+    data_source: Literal["DEMO", "LIVE"] = "DEMO",
     is_stale: bool = True,
 ) -> WatchlistResponse:
     return WatchlistResponse(
