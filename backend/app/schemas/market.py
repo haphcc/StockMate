@@ -41,3 +41,57 @@ class CandleResponse(BaseModel):
     highest_price: Money
     lowest_price: Money
     trading_volume: int
+
+
+class MarketIndexItem(BaseModel):
+    index_id: str
+    exchange: str
+    index_value: Money
+    prev_index_value: Money
+    change: Money
+    change_percent: Money
+    total_volume: int
+    total_value: Money
+    buy_foreign_qty: int
+    sell_foreign_qty: int
+    ceiling: int
+    advances: int
+    nochanges: int
+    declines: int
+    floor: int
+
+
+class MarketBreadthResponse(BaseModel):
+    ceiling: int
+    advances: int
+    nochanges: int
+    declines: int
+    floor: int
+
+
+class MarketOverviewResponse(BaseModel):
+    indices: list[MarketIndexItem]
+    breadth: MarketBreadthResponse
+    data_source: Literal["DEMO", "LIVE"] = "LIVE"
+    updated_at: datetime
+
+    @field_serializer("updated_at")
+    def utc_timestamp(self, value: datetime) -> str:
+        return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class OrderBookLevel(BaseModel):
+    price: Money
+    volume: int
+
+
+class StockOrderBookResponse(BaseModel):
+    stock_symbol: str
+    bids: list[OrderBookLevel]
+    asks: list[OrderBookLevel]
+    data_source: Literal["DEMO", "LIVE"] = "LIVE"
+    updated_at: datetime
+
+    @field_serializer("updated_at")
+    def utc_timestamp(self, value: datetime) -> str:
+        return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")

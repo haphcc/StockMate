@@ -11,6 +11,8 @@ from app.services.realtime_market import (
     build_intraday_candle_from_quote,
     clear_live_quote_cache,
     fetch_live_candles,
+    fetch_live_market_indices,
+    fetch_live_order_book,
     fetch_live_quotes_by_exchange,
     fetch_live_stock_quote,
     merge_candles_with_intraday,
@@ -263,4 +265,122 @@ def test_fetch_live_quotes_by_exchange_parses_and_caches():
         assert first["BID"]["trading_date"] == date(2026, 11, 18)
         assert second["BID"]["current_price"] == Decimal("30550")
         assert mock_get.call_count == 1
+    clear_live_quote_cache()
+
+
+def test_fetch_live_order_book_parses_three_levels():
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "code": "SUCCESS",
+        "data": {
+            "matchedPrice": 45750,
+            "refPrice": 45600,
+            "ceiling": 48750,
+            "floor": 42450,
+            "nmTotalTradedQty": 6191300,
+            "best1Bid": 45700,
+            "best1BidVol": 36000,
+            "best2Bid": 45650,
+            "best2BidVol": 4900,
+            "best3Bid": 45600,
+            "best3BidVol": 27600,
+            "best1Offer": 45750,
+            "best1OfferVol": 57300,
+            "best2Offer": 45800,
+            "best2OfferVol": 13500,
+            "best3Offer": 45850,
+            "best3OfferVol": 61500,
+        },
+    }
+
+    with patch("httpx.Client.get", return_value=mock_response):
+        book = fetch_live_order_book("FPT")
+        assert book is not None
+        assert book["stock_symbol"] == "FPT"
+        assert book["data_source"] == "LIVE"
+        assert len(book["bids"]) == 3
+        assert book["bids"][0] == {"price": Decimal("45700.00"), "volume": 36000}
+        assert book["bids"][2] == {"price": Decimal("45600.00"), "volume": 27600}
+        assert len(book["asks"]) == 3
+        assert book["asks"][0] == {"price": Decimal("45750.00"), "volume": 57300}
+        assert book["asks"][2] == {"price": Decimal("45850.00"), "volume": 61500}
+
+
+def test_fetch_live_market_indices_aggregates_hose_and_hnx_without_vn30_double_count():
+    clear_live_quote_cache()
+    payloads = {
+        "VNINDEX": {
+            "indexValue": 1672.84,
+            "prevIndexValue": 1676.07,
+            "change": -3.23,
+            "changePercent": -0.19,
+            "allQty": 233737916,
+            "allValue": 5008901084460,
+            "totalBuyForeignQtty": 27168958,
+            "totalSellForeignQtty": 51669702,
+            "ceiling": 3,
+            "advances": 89,
+            "nochanges": 58,
+            "declines": 193,
+            "floor": 8,
+        },
+        "VN30": {
+            "indexValue": 1777.36,
+            "prevIndexValue": 1785.42,
+            "change": -8.06,
+            "changePercent": -0.45,
+            "allQty": 96613560,
+            "allValue": 2855509997550,
+            "totalBuyForeignQtty": 27168958,
+            "totalSellForeignQtty": 51669702,
+            "ceiling": 0,
+            "advances": 6,
+            "nochanges": 4,
+            "declines": 20,
+            "floor": 0,
+        },
+        "HNXIndex": {
+            "indexValue": 227.06,
+            "prevIndexValue": 227.31,
+            "change": -0.25,
+            "changePercent": -0.11,
+            "allQty": 15570371,
+            "allValue": 210796598000,
+            "totalBuyForeignQtty": 135420,
+            "totalSellForeignQtty": 1480012,
+            "ceiling": 1,
+            "advances": 33,
+            "nochanges": 48,
+            "declines": 54,
+            "floor": 4,
+        },
+    }
+
+    def fake_get(url, *args, **kwargs):
+        resp = MagicMock()
+        for key, data in payloads.items():
+            if url.endswith(f"/{key}"):
+                resp.status_code = 200
+                resp.json.return_value = {"code": "SUCCESS", "data": data}
+                return resp
+        resp.status_code = 404
+        return resp
+
+    with patch("httpx.Client.get", side_effect=fake_get):
+        overview = fetch_live_market_indices(use_cache=False)
+        assert overview is not None
+        assert overview["data_source"] == "LIVE"
+        assert [i["index_id"] for i in overview["indices"]] == [
+            "VN-INDEX",
+            "VN30",
+            "HNX-INDEX",
+        ]
+        assert overview["breadth"] == {
+            "ceiling": 4,
+            "advances": 122,
+            "nochanges": 106,
+            "declines": 247,
+            "floor": 12,
+        }
     clear_live_quote_cache()

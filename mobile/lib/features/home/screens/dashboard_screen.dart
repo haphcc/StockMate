@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/live_clock_badge.dart';
 import '../../../core/widgets/sparkline_chart.dart';
 import '../../../core/widgets/stockmate_brand.dart';
+import '../../../data/models/market_overview_model.dart';
 import '../providers/dashboard_provider.dart';
 import '../../../providers/selected_account_provider.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -151,9 +154,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
     final dashboardAsync = ref.watch(dashboardProvider);
-    final baseStocks = dashboardAsync.value?.marketBoard.isNotEmpty == true
-        ? dashboardAsync.value!.marketBoard
-        : _defaultStocks;
+    final liveMarket = ref.watch(liveMarketBoardProvider);
+    final baseStocks = liveMarket.stocks.isNotEmpty
+        ? liveMarket.stocks
+        : (dashboardAsync.value?.marketBoard.isNotEmpty == true
+              ? dashboardAsync.value!.marketBoard
+              : _defaultStocks);
     final filtered = _getFilteredStocks(baseStocks);
 
     return Scaffold(
@@ -162,7 +168,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: RefreshIndicator(
           color: AppColors.primary,
           backgroundColor: AppColors.darkSurface,
-          onRefresh: () async => ref.refresh(dashboardProvider.future),
+          onRefresh: () async {
+            await Future.wait([
+              ref.refresh(dashboardProvider.future),
+              ref.read(liveMarketBoardProvider.notifier).refresh(),
+            ]);
+          },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(
@@ -183,11 +194,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 // 3. Section: Live Indices HOSE / HNX
                 _buildIndicesHeader(),
                 const SizedBox(height: 10),
-                _buildIndicesCards(),
+                _buildIndicesCards(liveMarket.overview),
                 const SizedBox(height: 18),
 
                 // 4. Market Breadth Card
-                _buildMarketBreadthCard(),
+                _buildMarketBreadthCard(liveMarket.overview, baseStocks),
                 const SizedBox(height: 16),
 
                 // 5. Hot News / Highlight Card
@@ -722,32 +733,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildIndicesCards() {
+  Widget _buildIndicesCards(MarketOverviewModel? overview) {
+    final indices = overview?.indices ?? const <MarketIndexModel>[];
+    if (indices.isEmpty) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            _buildIndexCard(
+              title: 'VN-INDEX',
+              points: '--',
+              change: '...',
+              isPositive: true,
+            ),
+            const SizedBox(width: 10),
+            _buildIndexCard(
+              title: 'VN30',
+              points: '--',
+              change: '...',
+              isPositive: true,
+            ),
+            const SizedBox(width: 10),
+            _buildIndexCard(
+              title: 'HNX-INDEX',
+              points: '--',
+              change: '...',
+              isPositive: true,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final fmt = NumberFormat('#,##0.00', 'en_US');
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
         children: [
-          _buildIndexCard(
-            title: 'VN-INDEX',
-            points: '1,284.50',
-            change: '+12.35 (+0.97%)',
-            isPositive: true,
-          ),
-          const SizedBox(width: 10),
-          _buildIndexCard(
-            title: 'VN30',
-            points: '1,310.20',
-            change: '+14.60 (+1.13%)',
-            isPositive: true,
-          ),
-          const SizedBox(width: 10),
-          _buildIndexCard(
-            title: 'HNX-INDEX',
-            points: '242.15',
-            change: '-0.85 (-0.35%)',
-            isPositive: false,
-          ),
+          for (var i = 0; i < indices.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            _buildIndexCard(
+              title: indices[i].indexId,
+              points: fmt.format(indices[i].indexValue),
+              change:
+                  '${indices[i].change >= 0 ? '+' : ''}${indices[i].change.toStringAsFixed(2)} (${indices[i].changePercent >= 0 ? '+' : ''}${indices[i].changePercent.toStringAsFixed(2)}%)',
+              isPositive: indices[i].isPositive,
+              index: indices[i],
+            ),
+          ],
         ],
       ),
     );
@@ -758,6 +793,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     required String points,
     required String change,
     required bool isPositive,
+    MarketIndexModel? index,
   }) {
     final color = isPositive ? AppColors.primary : AppColors.priceDown;
 
@@ -770,6 +806,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           points: points,
           change: change,
           isPositive: isPositive,
+          index: index,
         ),
         borderRadius: BorderRadius.circular(14),
         child: Container(
@@ -830,12 +867,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   // --- 4. Market Breadth Card ---
-  Widget _buildMarketBreadthCard() {
+  Widget _buildMarketBreadthCard(
+    MarketOverviewModel? overview,
+    List<StockModel> fallbackStocks,
+  ) {
     final l10n = ref.watch(l10nProvider);
+    final breadth = (overview != null && overview.breadth.total > 0)
+        ? overview.breadth
+        : MarketBreadthModel.fromStocks(fallbackStocks);
+    final bullCount = breadth.ceiling + breadth.advances;
+    final bearCount = breadth.declines + breadth.floor;
+    final buyersLead = bullCount >= bearCount;
+    final leadColor = buyersLead ? AppColors.primary : AppColors.priceDown;
+    final leadLabel = buyersLead ? l10n.gainers : l10n.losers;
+
+    final segments = <(int count, Color color)>[
+      (breadth.ceiling, AppColors.priceCeiling),
+      (breadth.advances, AppColors.primary),
+      (breadth.nochanges, const Color(0xFF06B6D4)),
+      (breadth.declines, const Color(0xFFF87171)),
+      (breadth.floor, const Color(0xFF38BDF8)),
+    ].where((seg) => seg.$1 > 0).toList();
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => DashboardDialogs.showMarketBreadthDialog(context),
+        onTap: () =>
+            DashboardDialogs.showMarketBreadthDialog(context, breadth: breadth),
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -875,17 +933,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: leadColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.25),
+                        color: leadColor.withValues(alpha: 0.25),
                         width: 0.8,
                       ),
                     ),
                     child: Text(
-                      l10n.gainers,
-                      style: const TextStyle(
-                        color: AppColors.primary,
+                      leadLabel,
+                      style: TextStyle(
+                        color: leadColor,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -898,36 +956,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               // Multi-segmented bar
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: const SizedBox(
+                child: SizedBox(
                   height: 7,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 12,
-                        child: ColoredBox(color: AppColors.priceCeiling),
-                      ),
-                      SizedBox(width: 2),
-                      Expanded(
-                        flex: 245,
-                        child: ColoredBox(color: AppColors.primary),
-                      ),
-                      SizedBox(width: 2),
-                      Expanded(
-                        flex: 68,
-                        child: ColoredBox(color: Color(0xFF06B6D4)),
-                      ),
-                      SizedBox(width: 2),
-                      Expanded(
-                        flex: 132,
-                        child: ColoredBox(color: Color(0xFFF87171)),
-                      ),
-                      SizedBox(width: 2),
-                      Expanded(
-                        flex: 3,
-                        child: ColoredBox(color: Color(0xFF38BDF8)),
-                      ),
-                    ],
-                  ),
+                  child: segments.isEmpty
+                      ? const ColoredBox(color: AppColors.darkCardBorder)
+                      : Row(
+                          children: [
+                            for (var i = 0; i < segments.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 2),
+                              Expanded(
+                                flex: segments[i].$1,
+                                child: ColoredBox(color: segments[i].$2),
+                              ),
+                            ],
+                          ],
+                        ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -936,11 +979,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildBreadthStat('12 ${l10n.ceilingPriceLabel}', AppColors.priceCeiling),
-                  _buildBreadthStat('245 ${l10n.gainers}', AppColors.primary),
-                  _buildBreadthStat('68 ${l10n.refPriceLabel}', const Color(0xFF06B6D4)),
-                  _buildBreadthStat('132 ${l10n.losers}', const Color(0xFFF87171)),
-                  _buildBreadthStat('3 ${l10n.floorPriceLabel}', const Color(0xFF38BDF8)),
+                  _buildBreadthStat('${breadth.ceiling} ${l10n.ceilingPriceLabel}', AppColors.priceCeiling),
+                  _buildBreadthStat('${breadth.advances} ${l10n.gainers}', AppColors.primary),
+                  _buildBreadthStat('${breadth.nochanges} ${l10n.refPriceLabel}', const Color(0xFF06B6D4)),
+                  _buildBreadthStat('${breadth.declines} ${l10n.losers}', const Color(0xFFF87171)),
+                  _buildBreadthStat('${breadth.floor} ${l10n.floorPriceLabel}', const Color(0xFF38BDF8)),
                 ],
               ),
             ],
@@ -1288,6 +1331,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _sortOptions[_selectedSort] ?? ('Top Khối lượng', Icons.bar_chart_rounded);
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1422,7 +1466,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        const LiveClockBadge(showPillBackground: false, fontSize: 11),
+        const SizedBox(height: 8),
         // Columns header with aligned flex
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

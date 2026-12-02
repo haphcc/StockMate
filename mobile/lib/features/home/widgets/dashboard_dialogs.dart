@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/price_colors.dart';
+import '../../../data/models/market_overview_model.dart';
 import '../../../data/models/stock_model.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -230,9 +232,20 @@ abstract final class DashboardDialogs {
     required String points,
     required String change,
     required bool isPositive,
+    MarketIndexModel? index,
   }) {
     final l10n = AppLocalizations.of(context);
     final color = isPositive ? AppColors.primary : AppColors.priceDown;
+    final numFmt = NumberFormat('#,##0.0', 'en_US');
+
+    final turnoverBillion = index != null ? index.totalValue / 1e9 : 0.0;
+    final volumeMillion = index != null ? index.totalVolume / 1e6 : 0.0;
+    final foreignNetMillion =
+        index != null ? (index.buyForeignQty - index.sellForeignQty) / 1e6 : 0.0;
+    final foreignSign = foreignNetMillion >= 0 ? '+' : '';
+    final breadthStr = index != null
+        ? '${index.advances} / ${index.declines} / ${index.nochanges}'
+        : '-- / -- / --';
 
     showDialog<void>(
       context: context,
@@ -275,8 +288,8 @@ abstract final class DashboardDialogs {
             const SizedBox(height: 6),
             Text(
               l10n.isVietnamese
-                  ? 'Trạng thái: Khớp lệnh liên tục (Thị trường mở cửa)'
-                  : 'Status: Continuous Matching (Market Open)',
+                  ? 'Dữ liệu chỉ số trực tiếp từ SSI iBoard'
+                  : 'Live index data from SSI iBoard',
               style: const TextStyle(color: AppColors.darkTextSecondary, fontSize: 12),
             ),
             const SizedBox(height: 16),
@@ -291,22 +304,35 @@ abstract final class DashboardDialogs {
                 children: [
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Tổng giá trị giao dịch' : 'Total Turnover',
-                    value: l10n.isVietnamese ? '18,245.8 tỷ VNĐ' : '18,245.8B VND',
+                    value: index != null
+                        ? (l10n.isVietnamese
+                            ? '${numFmt.format(turnoverBillion)} tỷ VNĐ'
+                            : '${numFmt.format(turnoverBillion)}B VND')
+                        : '--',
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Tổng khối lượng' : 'Total Volume',
-                    value: l10n.isVietnamese ? '782.4 triệu CP' : '782.4M shares',
+                    value: index != null
+                        ? (l10n.isVietnamese
+                            ? '${numFmt.format(volumeMillion)} triệu CP'
+                            : '${numFmt.format(volumeMillion)}M shares')
+                        : '--',
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
-                    label: l10n.isVietnamese ? 'Khối ngoại mua ròng' : 'Foreign Net Buy',
-                    value: l10n.isVietnamese ? '+426.5 tỷ VNĐ' : '+426.5B VND',
+                    label: l10n.isVietnamese ? 'Khối ngoại mua/bán ròng' : 'Foreign Net Volume',
+                    value: index != null
+                        ? (l10n.isVietnamese
+                            ? '$foreignSign${numFmt.format(foreignNetMillion)} triệu CP'
+                            : '$foreignSign${numFmt.format(foreignNetMillion)}M shares')
+                        : '--',
+                    valueColor: foreignNetMillion >= 0 ? AppColors.priceUp : AppColors.priceDown,
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Số mã Tăng / Giảm / Đứng' : 'Gainers / Losers / Flat',
-                    value: '245 / 132 / 68',
+                    value: breadthStr,
                   ),
                 ],
               ),
@@ -324,8 +350,42 @@ abstract final class DashboardDialogs {
   }
 
   /// Opens the Market Breadth detailed overview dialog.
-  static void showMarketBreadthDialog(BuildContext context) {
+  static void showMarketBreadthDialog(
+    BuildContext context, {
+    MarketBreadthModel? breadth,
+  }) {
     final l10n = AppLocalizations.of(context);
+    final b = breadth ??
+        const MarketBreadthModel(
+          ceiling: 0,
+          advances: 0,
+          nochanges: 0,
+          declines: 0,
+          floor: 0,
+        );
+    final total = b.total;
+    String fmtCount(int count) {
+      final pct = total > 0 ? (count * 100 / total).toStringAsFixed(1) : '0.0';
+      return l10n.isVietnamese ? '$count mã ($pct%)' : '$count symbols ($pct%)';
+    }
+
+    final bullCount = b.ceiling + b.advances;
+    final bearCount = b.declines + b.floor;
+    final bullPct = total > 0 ? (bullCount * 100 / total).toStringAsFixed(1) : '0.0';
+    final bearPct = total > 0 ? (bearCount * 100 / total).toStringAsFixed(1) : '0.0';
+    final bool buyersLead = bullCount >= bearCount;
+    final insight = total == 0
+        ? (l10n.isVietnamese
+            ? 'Đang tải dữ liệu độ rộng thị trường...'
+            : 'Loading live market breadth...')
+        : buyersLead
+            ? (l10n.isVietnamese
+                ? 'Nhận định: Phe mua đang chiếm ưu thế với $bullPct% mã tăng/trần trên hai sàn HOSE & HNX.'
+                : 'Insight: Buyers lead with $bullPct% advancing/ceiling stocks across HOSE & HNX.')
+            : (l10n.isVietnamese
+                ? 'Nhận định: Áp lực bán đang chiếm ưu thế với $bearPct% mã giảm/sàn trên hai sàn HOSE & HNX.'
+                : 'Insight: Sellers lead with $bearPct% declining/floor stocks across HOSE & HNX.');
+
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
@@ -350,8 +410,8 @@ abstract final class DashboardDialogs {
           children: [
             Text(
               l10n.isVietnamese
-                  ? 'Tỷ lệ phân bổ trạng thái các mã cổ phiếu đang giao dịch trên cả 3 sàn (HOSE, HNX, UPCOM):'
-                  : 'Status distribution of active stocks traded across all 3 exchanges (HOSE, HNX, UPCOM):',
+                  ? 'Phân bổ trạng thái thực tế các mã cổ phiếu đang giao dịch trên HOSE & HNX:'
+                  : 'Live status distribution of active stocks traded across HOSE & HNX:',
               style: const TextStyle(color: AppColors.darkTextSecondary, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 14),
@@ -366,31 +426,31 @@ abstract final class DashboardDialogs {
                 children: [
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Mã kịch trần' : 'Ceiling',
-                    value: l10n.isVietnamese ? '12 mã (2.6%)' : '12 symbols (2.6%)',
+                    value: fmtCount(b.ceiling),
                     valueColor: AppColors.priceCeiling,
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Mã tăng giá' : 'Gainers',
-                    value: l10n.isVietnamese ? '245 mã (53.3%)' : '245 symbols (53.3%)',
+                    value: fmtCount(b.advances),
                     valueColor: AppColors.primary,
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Mã tham chiếu' : 'Reference',
-                    value: l10n.isVietnamese ? '68 mã (14.8%)' : '68 symbols (14.8%)',
+                    value: fmtCount(b.nochanges),
                     valueColor: const Color(0xFF06B6D4),
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Mã giảm giá' : 'Losers',
-                    value: l10n.isVietnamese ? '132 mã (28.7%)' : '132 symbols (28.7%)',
+                    value: fmtCount(b.declines),
                     valueColor: const Color(0xFFF87171),
                   ),
                   const SizedBox(height: 8),
                   _DetailRow(
                     label: l10n.isVietnamese ? 'Mã chạm sàn' : 'Floor',
-                    value: l10n.isVietnamese ? '3 mã (0.6%)' : '3 symbols (0.6%)',
+                    value: fmtCount(b.floor),
                     valueColor: const Color(0xFF38BDF8),
                   ),
                 ],
@@ -398,10 +458,12 @@ abstract final class DashboardDialogs {
             ),
             const SizedBox(height: 12),
             Text(
-              l10n.isVietnamese
-                  ? 'Nhận định: Phe mua chiếm ưu thế áp đảo với hơn 55% mã tăng giá, dòng tiền tập trung mạnh tại nhóm vốn hóa lớn và trung bình.'
-                  : 'Insight: Buyers dominate with over 55% advancing stocks, strong liquidity concentrated in large & mid-cap sectors.',
-              style: const TextStyle(color: AppColors.primary, fontSize: 12, height: 1.4),
+              insight,
+              style: TextStyle(
+                color: buyersLead ? AppColors.primary : AppColors.priceDown,
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
           ],
         ),

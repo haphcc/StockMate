@@ -1,10 +1,121 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_endpoints.dart';
 import '../../../data/models/stock_model.dart';
 import '../../../data/models/account_model.dart';
+import '../../../data/models/market_overview_model.dart';
 import '../../../data/models/portfolio_model.dart';
 import '../../../providers/app_providers.dart';
 import '../../../providers/selected_account_provider.dart';
 import '../../auth/providers/auth_provider.dart';
+
+const Duration kMarketRefreshInterval = Duration(seconds: 2);
+
+class LiveMarketState {
+  final List<StockModel> stocks;
+  final MarketOverviewModel? overview;
+  final DateTime? lastUpdatedAt;
+  final int? lastLoadDurationMs;
+  final bool isRefreshing;
+
+  const LiveMarketState({
+    this.stocks = const [],
+    this.overview,
+    this.lastUpdatedAt,
+    this.lastLoadDurationMs,
+    this.isRefreshing = false,
+  });
+
+  LiveMarketState copyWith({
+    List<StockModel>? stocks,
+    MarketOverviewModel? overview,
+    DateTime? lastUpdatedAt,
+    int? lastLoadDurationMs,
+    bool? isRefreshing,
+  }) {
+    return LiveMarketState(
+      stocks: stocks ?? this.stocks,
+      overview: overview ?? this.overview,
+      lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
+      lastLoadDurationMs: lastLoadDurationMs ?? this.lastLoadDurationMs,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
+    );
+  }
+}
+
+class LiveMarketBoardNotifier extends Notifier<LiveMarketState> {
+  Timer? _timer;
+  bool _inFlight = false;
+  bool _disposed = false;
+
+  @override
+  LiveMarketState build() {
+    _disposed = false;
+    _timer?.cancel();
+    _timer = null;
+
+    final user = ref.watch(authProvider).value;
+    ref.onDispose(() {
+      _disposed = true;
+      _timer?.cancel();
+      _timer = null;
+    });
+
+    if (user != null) {
+      Future.microtask(refresh);
+      _timer = Timer.periodic(kMarketRefreshInterval, (_) => refresh());
+    }
+
+    return const LiveMarketState();
+  }
+
+  Future<void> refresh() async {
+    if (_inFlight || _disposed) return;
+    _inFlight = true;
+    final sw = Stopwatch()..start();
+    try {
+      final marketRepo = ref.read(marketRepositoryProvider);
+      final dio = ref.read(dioClientProvider).dio;
+
+      MarketOverviewModel? parsedOverview;
+      final boardFuture = marketRepo.getMarketBoard(exchange: 'ALL');
+      final overviewFuture = dio
+          .get<dynamic>(ApiEndpoints.marketOverview)
+          .then((resp) {
+            if (resp.data is Map) {
+              parsedOverview = MarketOverviewModel.fromJson(
+                Map<String, dynamic>.from(resp.data as Map),
+              );
+            }
+          })
+          .catchError((_) {});
+
+      final results = await Future.wait<dynamic>([boardFuture, overviewFuture]);
+      final fresh = results[0] as List<StockModel>;
+      sw.stop();
+      if (_disposed) return;
+      state = state.copyWith(
+        stocks: fresh.isNotEmpty ? fresh : state.stocks,
+        overview: parsedOverview ?? state.overview,
+        lastUpdatedAt: DateTime.now(),
+        lastLoadDurationMs: sw.elapsedMilliseconds,
+        isRefreshing: false,
+      );
+    } catch (_) {
+      sw.stop();
+      if (!_disposed && state.isRefreshing) {
+        state = state.copyWith(isRefreshing: false);
+      }
+    } finally {
+      _inFlight = false;
+    }
+  }
+}
+
+final liveMarketBoardProvider =
+    NotifierProvider.autoDispose<LiveMarketBoardNotifier, LiveMarketState>(
+      LiveMarketBoardNotifier.new,
+    );
 
 class DashboardData {
   final AccountModel account;

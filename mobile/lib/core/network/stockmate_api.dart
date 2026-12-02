@@ -172,6 +172,10 @@ class StockmateApi {
           queryParameters: {'live': live},
         )).data,
       );
+  Future<Map<String, dynamic>> marketOverview() async =>
+      _map((await dio.get('/api/market/overview')).data);
+  Future<Map<String, dynamic>> orderBook(String symbol) async =>
+      _map((await dio.get('/api/stocks/$symbol/orderbook')).data);
   Future<List<Map<String, dynamic>>> chart(
     String symbol,
     String range, {
@@ -183,8 +187,13 @@ class StockmateApi {
     )).data,
   );
 
-  Future<List<Map<String, dynamic>>> watchlist() async =>
-      _list((await dio.get('/api/watchlist')).data);
+  Future<List<Map<String, dynamic>>> watchlist({bool live = true}) async =>
+      _list(
+        (await dio.get(
+          '/api/watchlist',
+          queryParameters: {'live': live},
+        )).data,
+      );
   Future<void> addWatch(String symbol) async {
     await dio.post('/api/watchlist', data: {'stock_symbol': symbol});
   }

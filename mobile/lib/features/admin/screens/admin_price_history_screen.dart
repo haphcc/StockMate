@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -23,6 +24,21 @@ class _AdminPriceHistoryScreenState
   AdminStockModel? _stock;
   int _page = 1;
   bool _syncing = false;
+  Timer? _liveTimer;
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startAutoSyncTimer() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _syncLiveHistory(silent: true),
+    );
+  }
 
   Future<void> _pickStock() async {
     final isVi = ref.read(l10nProvider).isVietnamese;
@@ -43,14 +59,17 @@ class _AdminPriceHistoryScreenState
         _stock = picked;
         _page = 1;
       });
+      _syncLiveHistory(silent: true);
+      _startAutoSyncTimer();
     }
   }
 
-  Future<void> _syncLiveHistory() async {
+  Future<void> _syncLiveHistory({bool silent = false}) async {
     if (_syncing) return;
     final isVi = ref.read(l10nProvider).isVietnamese;
     final stock = _stock;
-    if (stock == null) {
+    if (silent && stock == null) return;
+    if (!silent && stock == null) {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -88,43 +107,49 @@ class _AdminPriceHistoryScreenState
           .read(adminRepositoryProvider)
           .syncPriceHistory(stockSymbol: stock?.stockSymbol);
       if (!mounted) return;
-      setState(() => _page = 1);
+      if (!silent) {
+        setState(() => _page = 1);
+      }
       ref.invalidate(adminCandlesProvider);
       ref.invalidate(adminStocksProvider);
 
-      final targetLabel = stock != null
-          ? stock.stockSymbol
-          : (isVi
-              ? '${result.syncedStocks}/${result.totalStocks} mã'
-              : '${result.syncedStocks}/${result.totalStocks} symbols');
-      final latestPart = result.displayLatestDate != null
-          ? (isVi
-              ? ' · mới nhất ${result.displayLatestDate}'
-              : ' · latest ${result.displayLatestDate}')
-          : '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isVi
-                ? 'Đã đồng bộ $targetLabel: +${result.insertedCandles} mới, '
-                    '${result.updatedCandles} cập nhật$latestPart'
-                : 'Synced $targetLabel: +${result.insertedCandles} new, '
-                    '${result.updatedCandles} updated$latestPart',
+      if (!silent) {
+        final targetLabel = stock != null
+            ? stock.stockSymbol
+            : (isVi
+                ? '${result.syncedStocks}/${result.totalStocks} mã'
+                : '${result.syncedStocks}/${result.totalStocks} symbols');
+        final latestPart = result.displayLatestDate != null
+            ? (isVi
+                ? ' · mới nhất ${result.displayLatestDate}'
+                : ' · latest ${result.displayLatestDate}')
+            : '';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isVi
+                  ? 'Đã đồng bộ $targetLabel: +${result.insertedCandles} mới, '
+                      '${result.updatedCandles} cập nhật$latestPart'
+                  : 'Synced $targetLabel: +${result.insertedCandles} new, '
+                      '${result.updatedCandles} updated$latestPart',
+            ),
           ),
-        ),
-      );
+        );
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.priceDown,
-          content: Text(
-            isVi
-                ? 'Đồng bộ giá thực thất bại: $e'
-                : 'Real price sync failed: $e',
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.priceDown,
+            content: Text(
+              isVi
+                  ? 'Đồng bộ giá thực thất bại: $e'
+                  : 'Real price sync failed: $e',
+            ),
           ),
-        ),
-      );
+        );
+      }
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -183,7 +208,7 @@ class _AdminPriceHistoryScreenState
                       ? 'Đồng bộ giá thực ${stock.stockSymbol}'
                       : 'Sync real prices for ${stock.stockSymbol}'),
               icon: const Icon(Icons.sync_rounded),
-              onPressed: _syncLiveHistory,
+              onPressed: () => _syncLiveHistory(silent: false),
             ),
           IconButton(
             tooltip: isVi ? 'Thêm phiên giá' : 'Add Price Session',

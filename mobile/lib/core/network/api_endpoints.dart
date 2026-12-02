@@ -11,7 +11,9 @@ abstract final class ApiEndpoints {
   static String portfolio(int accountId) => '$accounts/$accountId/portfolio';
   static String deposit(int accountId) => '$accounts/$accountId/deposit';
   static const marketBoard = '/api/market/board';
+  static const marketOverview = '/api/market/overview';
   static String stockDetail(String symbol) => '/api/stocks/$symbol';
+  static String stockOrderBook(String symbol) => '/api/stocks/$symbol/orderbook';
   static String stockChart(String symbol) => '/api/stocks/$symbol/chart';
   static const notifications = '/api/notifications';
   static String readNotification(int id) => '/api/notifications/$id/read';
