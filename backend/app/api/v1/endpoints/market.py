@@ -1,6 +1,7 @@
 """Owner: TV4 - LB. Authenticated market board, quote details and candles."""
 
 import logging
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Query
@@ -8,11 +9,20 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUserDep, DbDep
 from app.crud.market import chart_rows, market_page
+from app.models.stock import Stock
 from app.schemas.common import Page
-from app.schemas.market import CandleResponse, StockResponse
+from app.schemas.market import (
+    CandleResponse,
+    MarketBreadthResponse,
+    MarketOverviewResponse,
+    StockOrderBookResponse,
+    StockResponse,
+)
 from app.services.market_service import require_stock, stock_response
 from app.services.realtime_market import (
     fetch_live_candles,
+    fetch_live_market_indices,
+    fetch_live_order_book,
     fetch_live_quotes_by_exchange,
     fetch_live_stock_quote,
     merge_candles_with_intraday,
@@ -79,6 +89,62 @@ def board(
             db.rollback()
 
     return Page(items=items, page=page, page_size=page_size, total=total)
+
+
+@router.get("/market/overview", response_model=MarketOverviewResponse)
+def market_overview(_: CurrentUserDep, db: DbDep) -> MarketOverviewResponse:
+    """Return live market indices (VN-INDEX, VN30, HNX-INDEX) and market breadth."""
+    live_overview = fetch_live_market_indices()
+    if live_overview is not None:
+        return MarketOverviewResponse(**live_overview)
+
+    # Graceful DB fallback when offline.
+    active_stocks = db.query(Stock).filter(Stock.status == "ACTIVE").all()
+    ceiling = advances = nochanges = declines = floor = 0
+    for s in active_stocks:
+        if s.ceiling_price > 0 and s.current_price >= s.ceiling_price:
+            ceiling += 1
+        elif s.floor_price > 0 and s.current_price <= s.floor_price:
+            floor += 1
+        elif s.current_price > s.reference_price:
+            advances += 1
+        elif s.current_price < s.reference_price:
+            declines += 1
+        else:
+            nochanges += 1
+
+    return MarketOverviewResponse(
+        indices=[],
+        breadth=MarketBreadthResponse(
+            ceiling=ceiling,
+            advances=advances,
+            nochanges=nochanges,
+            declines=declines,
+            floor=floor,
+        ),
+        data_source="DEMO",
+        updated_at=datetime.now(timezone.utc),
+    )
+
+
+@router.get("/stocks/{symbol}/orderbook", response_model=StockOrderBookResponse)
+def stock_orderbook(
+    symbol: Symbol,
+    _: CurrentUserDep,
+    db: DbDep,
+) -> StockOrderBookResponse:
+    """Return live 3-level Bid/Ask order book from SSI iBoard."""
+    stock = require_stock(db, symbol)
+    live_book = fetch_live_order_book(stock.stock_symbol)
+    if live_book is not None:
+        return StockOrderBookResponse(**live_book)
+    return StockOrderBookResponse(
+        stock_symbol=stock.stock_symbol,
+        bids=[],
+        asks=[],
+        data_source="DEMO",
+        updated_at=datetime.now(timezone.utc),
+    )
 
 
 @router.get("/stocks/{symbol}", response_model=StockResponse)

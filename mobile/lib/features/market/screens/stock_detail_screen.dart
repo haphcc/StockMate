@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/stockmate_api.dart';
+import '../../../data/models/market_overview_model.dart';
 import '../../../data/models/stock_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/live_clock_badge.dart';
@@ -24,6 +25,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
   String _range = '1M';
   bool _saved = false;
   StockModel? _stock;
+  StockOrderBookModel? _orderBook;
   final _api = StockmateApi();
   List<Map<String, dynamic>> _candles = [];
   String? _chartError;
@@ -31,6 +33,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
   String? _error;
   Timer? _liveTimer;
   bool _refreshingQuote = false;
+  bool _refreshingOrderBook = false;
   bool _refreshingCandles = false;
   int _liveTickCount = 0;
   int? _selectedCandleIndex;
@@ -40,6 +43,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
   void initState() {
     super.initState();
     _loadStock();
+    _loadOrderBook();
     _loadCandles();
     _loadSavedState();
     _liveTimer = Timer.periodic(
@@ -50,7 +54,10 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
 
   Future<void> _onLiveTick() async {
     _liveTickCount++;
-    await _loadStock(silent: true);
+    await Future.wait([
+      _loadStock(silent: true),
+      _loadOrderBook(silent: true),
+    ]);
     // Periodically re-sync full OHLCV candles from server while viewing.
     if (_liveTickCount % 3 == 0) {
       await _loadCandles(silent: true);
@@ -148,6 +155,22 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
       last['trading_volume'] = stock.totalVolume;
     }
     return next;
+  }
+
+  Future<void> _loadOrderBook({bool silent = false}) async {
+    if (AppConfig.useMock || _refreshingOrderBook) return;
+    _refreshingOrderBook = true;
+    try {
+      final raw = await _api.orderBook(widget.symbol);
+      final parsed = StockOrderBookModel.fromJson(raw);
+      if (mounted) {
+        setState(() => _orderBook = parsed);
+      }
+    } catch (_) {
+      // Keep previous order book if transient error occurs.
+    } finally {
+      _refreshingOrderBook = false;
+    }
   }
 
   Future<void> _loadStock({bool silent = false}) async {
@@ -741,49 +764,38 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
   );
 
   Widget _buildMarketDepth(BuildContext context, StockModel stock, AppLocalizations l10n) {
-    final int tick;
-    final priceDong = stock.currentPrice;
-    if (stock.exchange == 'HOSE') {
-      if (priceDong < 10000) {
-        tick = 10;
-      } else if (priceDong < 50000) {
-        tick = 50;
-      } else {
-        tick = 100;
-      }
-    } else {
-      tick = 100;
-    }
-
-    final cur = stock.currentPrice;
     final ref = stock.referencePrice;
     final ceil = stock.ceilingPrice;
     final flr = stock.floorPrice;
 
-    // 3 bước giá mua tốt nhất
-    final bid1Price = cur <= ceil ? (cur >= flr ? cur : flr) : ref;
-    final bid2Price = (bid1Price - tick).clamp(flr, ceil);
-    final bid3Price = (bid1Price - 2 * tick).clamp(flr, ceil);
+    final liveBids = _orderBook?.bids ?? const <OrderBookLevelModel>[];
+    final liveAsks = _orderBook?.asks ?? const <OrderBookLevelModel>[];
 
-    // 3 bước giá bán tốt nhất
-    final ask1Price = (bid1Price + tick).clamp(flr, ceil);
-    final ask2Price = (bid1Price + 2 * tick).clamp(flr, ceil);
-    final ask3Price = (bid1Price + 3 * tick).clamp(flr, ceil);
+    OrderBookLevelModel levelOrEmpty(List<OrderBookLevelModel> list, int idx) =>
+        idx < list.length
+            ? list[idx]
+            : const OrderBookLevelModel(price: 0, volume: 0);
 
-    // Khối lượng đặt tương ứng theo tỷ lệ thanh khoản
-    final vol = stock.totalVolume > 0 ? stock.totalVolume : 500000;
-    final bid1Vol = ((vol * 0.08) ~/ 100) * 100 + 1200;
-    final bid2Vol = ((vol * 0.14) ~/ 100) * 100 + 3500;
-    final bid3Vol = ((vol * 0.22) ~/ 100) * 100 + 8100;
+    final b1 = levelOrEmpty(liveBids, 0);
+    final b2 = levelOrEmpty(liveBids, 1);
+    final b3 = levelOrEmpty(liveBids, 2);
 
-    final ask1Vol = ((vol * 0.07) ~/ 100) * 100 + 2400;
-    final ask2Vol = ((vol * 0.12) ~/ 100) * 100 + 4900;
-    final ask3Vol = ((vol * 0.19) ~/ 100) * 100 + 9600;
+    final a1 = levelOrEmpty(liveAsks, 0);
+    final a2 = levelOrEmpty(liveAsks, 1);
+    final a3 = levelOrEmpty(liveAsks, 2);
 
-    final maxVol = [bid1Vol, bid2Vol, bid3Vol, ask1Vol, ask2Vol, ask3Vol]
-        .reduce(math.max);
+    final allVols = [
+      b1.volume,
+      b2.volume,
+      b3.volume,
+      a1.volume,
+      a2.volume,
+      a3.volume,
+    ];
+    final maxVol = allVols.fold<int>(1, math.max);
 
     Color priceColor(int price) {
+      if (price <= 0) return AppColors.darkTextMuted;
       if (price == ceil) return AppColors.priceCeiling;
       if (price == flr) return AppColors.priceFloor;
       if (price == ref) return AppColors.priceRef;
@@ -796,42 +808,19 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
         children: [
           _depthHeader(l10n),
           const SizedBox(height: 8),
-          _depthRow(
-            context: context,
-            symbol: stock.symbol,
-            bidVol: bid1Vol,
-            bidPrice: bid1Price,
-            bidColor: priceColor(bid1Price),
-            bidRatio: bid1Vol / maxVol,
-            askPrice: ask1Price,
-            askVol: ask1Vol,
-            askColor: priceColor(ask1Price),
-            askRatio: ask1Vol / maxVol,
-          ),
-          _depthRow(
-            context: context,
-            symbol: stock.symbol,
-            bidVol: bid2Vol,
-            bidPrice: bid2Price,
-            bidColor: priceColor(bid2Price),
-            bidRatio: bid2Vol / maxVol,
-            askPrice: ask2Price,
-            askVol: ask2Vol,
-            askColor: priceColor(ask2Price),
-            askRatio: ask2Vol / maxVol,
-          ),
-          _depthRow(
-            context: context,
-            symbol: stock.symbol,
-            bidVol: bid3Vol,
-            bidPrice: bid3Price,
-            bidColor: priceColor(bid3Price),
-            bidRatio: bid3Vol / maxVol,
-            askPrice: ask3Price,
-            askVol: ask3Vol,
-            askColor: priceColor(ask3Price),
-            askRatio: ask3Vol / maxVol,
-          ),
+          for (final pair in [(b1, a1), (b2, a2), (b3, a3)])
+            _depthRow(
+              context: context,
+              symbol: stock.symbol,
+              bidVol: pair.$1.volume,
+              bidPrice: pair.$1.price,
+              bidColor: priceColor(pair.$1.price),
+              bidRatio: pair.$1.volume / maxVol,
+              askPrice: pair.$2.price,
+              askVol: pair.$2.volume,
+              askColor: priceColor(pair.$2.price),
+              askRatio: pair.$2.volume / maxVol,
+            ),
           const SizedBox(height: 8),
           Text(
             l10n.depthTapHint,
@@ -923,24 +912,27 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
           // Bên Mua
           Expanded(
             child: InkWell(
-              onTap: () => context.go(
-                '/home/trade?symbol=$symbol&side=BUY&price=${(bidPrice / 1000).toStringAsFixed(2)}',
-              ),
+              onTap: bidPrice > 0
+                  ? () => context.go(
+                        '/home/trade?symbol=$symbol&side=BUY&price=${(bidPrice / 1000).toStringAsFixed(2)}',
+                      )
+                  : null,
               borderRadius: BorderRadius.circular(6),
               child: Stack(
                 alignment: Alignment.centerRight,
                 children: [
-                  FractionallySizedBox(
-                    alignment: Alignment.centerRight,
-                    widthFactor: bidRatio.clamp(0.08, 1.0),
-                    child: Container(
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: AppColors.priceUp.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
+                  if (bidVol > 0)
+                    FractionallySizedBox(
+                      alignment: Alignment.centerRight,
+                      widthFactor: bidRatio.clamp(0.08, 1.0),
+                      child: Container(
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: AppColors.priceUp.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                  ),
                   Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -948,7 +940,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          formatVolume(bidVol),
+                          bidVol > 0 ? formatVolume(bidVol) : '—',
                           style: const TextStyle(
                             color: AppColors.darkTextSecondary,
                             fontSize: 11,
@@ -956,7 +948,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                           ),
                         ),
                         Text(
-                          formatBoardPrice(bidPrice),
+                          bidPrice > 0 ? formatBoardPrice(bidPrice) : '—',
                           style: TextStyle(
                             color: bidColor,
                             fontSize: 12,
@@ -979,24 +971,27 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
           // Bên Bán
           Expanded(
             child: InkWell(
-              onTap: () => context.go(
-                '/home/trade?symbol=$symbol&side=SELL&price=${(askPrice / 1000).toStringAsFixed(2)}',
-              ),
+              onTap: askPrice > 0
+                  ? () => context.go(
+                        '/home/trade?symbol=$symbol&side=SELL&price=${(askPrice / 1000).toStringAsFixed(2)}',
+                      )
+                  : null,
               borderRadius: BorderRadius.circular(6),
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: askRatio.clamp(0.08, 1.0),
-                    child: Container(
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: AppColors.priceDown.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
+                  if (askVol > 0)
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: askRatio.clamp(0.08, 1.0),
+                      child: Container(
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: AppColors.priceDown.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
-                  ),
                   Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1004,7 +999,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          formatBoardPrice(askPrice),
+                          askPrice > 0 ? formatBoardPrice(askPrice) : '—',
                           style: TextStyle(
                             color: askColor,
                             fontSize: 12,
@@ -1012,7 +1007,7 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                           ),
                         ),
                         Text(
-                          formatVolume(askVol),
+                          askVol > 0 ? formatVolume(askVol) : '—',
                           style: const TextStyle(
                             color: AppColors.darkTextSecondary,
                             fontSize: 11,

@@ -172,6 +172,10 @@ class StockmateApi {
           queryParameters: {'live': live},
         )).data,
       );
+  Future<Map<String, dynamic>> marketOverview() async =>
+      _map((await dio.get('/api/market/overview')).data);
+  Future<Map<String, dynamic>> orderBook(String symbol) async =>
+      _map((await dio.get('/api/stocks/$symbol/orderbook')).data);
   Future<List<Map<String, dynamic>>> chart(
     String symbol,
     String range, {

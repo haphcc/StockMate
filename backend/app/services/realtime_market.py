@@ -27,17 +27,23 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 REQUEST_TIMEOUT = 3.5
 EXCHANGE_REQUEST_TIMEOUT = 5.0
 EXCHANGE_CACHE_TTL_SECONDS = 2.0
+INDEX_CACHE_TTL_SECONDS = 2.0
 VN_TZ = timezone(timedelta(hours=7))
 TWO_PLACES = Decimal("0.01")
 
 _exchange_cache_lock = threading.Lock()
 _exchange_quote_cache: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}
+_index_cache_lock = threading.Lock()
+_index_overview_cache: tuple[float, dict[str, Any]] | None = None
 
 
 def clear_live_quote_cache() -> None:
-    """Clear in-memory SSI exchange quote cache (useful for tests/manual refresh)."""
+    """Clear in-memory SSI exchange and index quote caches (useful for tests/manual refresh)."""
+    global _index_overview_cache
     with _exchange_cache_lock:
         _exchange_quote_cache.clear()
+    with _index_cache_lock:
+        _index_overview_cache = None
 
 
 def _to_positive_decimal(raw: Any) -> Decimal | None:
@@ -99,6 +105,22 @@ def _parse_ssi_quote(data: dict[str, Any], symbol: str) -> dict[str, Any] | None
     if trading_date is not None:
         quote["trading_date"] = trading_date
 
+    bids: list[dict[str, Any]] = []
+    asks: list[dict[str, Any]] = []
+    for level in (1, 2, 3):
+        bid_p = _to_positive_decimal(data.get(f"best{level}Bid"))
+        bid_v = int(data.get(f"best{level}BidVol") or 0)
+        if bid_p is not None and bid_v >= 0:
+            bids.append({"price": bid_p.quantize(TWO_PLACES), "volume": bid_v})
+
+        ask_p = _to_positive_decimal(data.get(f"best{level}Offer"))
+        ask_v = int(data.get(f"best{level}OfferVol") or 0)
+        if ask_p is not None and ask_v >= 0:
+            asks.append({"price": ask_p.quantize(TWO_PLACES), "volume": ask_v})
+
+    quote["bids"] = bids
+    quote["asks"] = asks
+
     return quote
 
 
@@ -119,6 +141,113 @@ def fetch_live_stock_quote(symbol: str) -> dict[str, Any] | None:
     except Exception as exc:
         logger.debug("Failed to fetch live quote for %s: %s", clean_symbol, exc)
         return None
+
+
+def fetch_live_order_book(symbol: str) -> dict[str, Any] | None:
+    """Fetch 3-level Bid/Ask market depth for a symbol from SSI iBoard."""
+    quote = fetch_live_stock_quote(symbol)
+    if quote is None:
+        return None
+    return {
+        "stock_symbol": quote["symbol"],
+        "bids": quote.get("bids", []),
+        "asks": quote.get("asks", []),
+        "data_source": "LIVE",
+        "updated_at": datetime.now(timezone.utc),
+    }
+
+
+def _fetch_single_index(
+    ssi_id: str,
+    display_id: str,
+    exchange_label: str,
+) -> dict[str, Any] | None:
+    url = f"https://iboard-query.ssi.com.vn/exchange-index/{ssi_id}"
+    try:
+        with httpx.Client(timeout=REQUEST_TIMEOUT, headers=HEADERS) as client:
+            response = client.get(url)
+            if response.status_code != 200:
+                return None
+            body = response.json()
+            d = body.get("data")
+            if not isinstance(d, dict) or d.get("indexValue") is None:
+                return None
+            return {
+                "index_id": display_id,
+                "exchange": exchange_label,
+                "index_value": Decimal(str(d.get("indexValue", 0))).quantize(TWO_PLACES),
+                "prev_index_value": Decimal(str(d.get("prevIndexValue", 0))).quantize(TWO_PLACES),
+                "change": Decimal(str(d.get("change", 0))).quantize(TWO_PLACES),
+                "change_percent": Decimal(str(d.get("changePercent", 0))).quantize(TWO_PLACES),
+                "total_volume": int(d.get("allQty") or d.get("totalQtty") or 0),
+                "total_value": Decimal(str(d.get("allValue") or d.get("totalValue") or 0)).quantize(
+                    TWO_PLACES
+                ),
+                "buy_foreign_qty": int(d.get("totalBuyForeignQtty") or 0),
+                "sell_foreign_qty": int(d.get("totalSellForeignQtty") or 0),
+                "ceiling": int(d.get("ceiling") or 0),
+                "advances": int(d.get("advances") or 0),
+                "nochanges": int(d.get("nochanges") or 0),
+                "declines": int(d.get("declines") or 0),
+                "floor": int(d.get("floor") or 0),
+            }
+    except Exception as exc:
+        logger.debug("Failed to fetch SSI index %s: %s", ssi_id, exc)
+        return None
+
+
+def fetch_live_market_indices(*, use_cache: bool = True) -> dict[str, Any] | None:
+    """Fetch live VN-INDEX, VN30, HNX-INDEX and aggregated market breadth from SSI iBoard."""
+    global _index_overview_cache
+    now = time.monotonic()
+    if use_cache:
+        with _index_cache_lock:
+            if (
+                _index_overview_cache is not None
+                and (now - _index_overview_cache[0]) < INDEX_CACHE_TTL_SECONDS
+            ):
+                return _index_overview_cache[1]
+
+    targets = [
+        ("VNINDEX", "VN-INDEX", "HOSE"),
+        ("VN30", "VN30", "HOSE"),
+        ("HNXIndex", "HNX-INDEX", "HNX"),
+    ]
+    results_by_id: dict[str, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = [
+            executor.submit(_fetch_single_index, ssi_id, display_id, ex_label)
+            for ssi_id, display_id, ex_label in targets
+        ]
+        for future in futures:
+            item = future.result()
+            if item is not None:
+                results_by_id[item["index_id"]] = item
+
+    ordered_ids = ["VN-INDEX", "VN30", "HNX-INDEX"]
+    indices = [results_by_id[idx_id] for idx_id in ordered_ids if idx_id in results_by_id]
+    if not indices:
+        return None
+
+    # Sum breadth across VN-INDEX and HNX-INDEX only (exclude VN30 subset to avoid double-counting).
+    breadth_sources = [results_by_id[k] for k in ("VN-INDEX", "HNX-INDEX") if k in results_by_id]
+    breadth = {
+        "ceiling": sum(item["ceiling"] for item in breadth_sources),
+        "advances": sum(item["advances"] for item in breadth_sources),
+        "nochanges": sum(item["nochanges"] for item in breadth_sources),
+        "declines": sum(item["declines"] for item in breadth_sources),
+        "floor": sum(item["floor"] for item in breadth_sources),
+    }
+
+    overview: dict[str, Any] = {
+        "indices": indices,
+        "breadth": breadth,
+        "data_source": "LIVE",
+        "updated_at": datetime.now(timezone.utc),
+    }
+    with _index_cache_lock:
+        _index_overview_cache = (time.monotonic(), overview)
+    return overview
 
 
 def _fetch_single_exchange_quotes(exchange: str, *, use_cache: bool) -> dict[str, dict[str, Any]]:

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_endpoints.dart';
 import '../../../data/models/stock_model.dart';
 import '../../../data/models/account_model.dart';
+import '../../../data/models/market_overview_model.dart';
 import '../../../data/models/portfolio_model.dart';
 import '../../../providers/app_providers.dart';
 import '../../../providers/selected_account_provider.dart';
@@ -11,12 +13,14 @@ const Duration kMarketRefreshInterval = Duration(seconds: 2);
 
 class LiveMarketState {
   final List<StockModel> stocks;
+  final MarketOverviewModel? overview;
   final DateTime? lastUpdatedAt;
   final int? lastLoadDurationMs;
   final bool isRefreshing;
 
   const LiveMarketState({
     this.stocks = const [],
+    this.overview,
     this.lastUpdatedAt,
     this.lastLoadDurationMs,
     this.isRefreshing = false,
@@ -24,12 +28,14 @@ class LiveMarketState {
 
   LiveMarketState copyWith({
     List<StockModel>? stocks,
+    MarketOverviewModel? overview,
     DateTime? lastUpdatedAt,
     int? lastLoadDurationMs,
     bool? isRefreshing,
   }) {
     return LiveMarketState(
       stocks: stocks ?? this.stocks,
+      overview: overview ?? this.overview,
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
       lastLoadDurationMs: lastLoadDurationMs ?? this.lastLoadDurationMs,
       isRefreshing: isRefreshing ?? this.isRefreshing,
@@ -69,11 +75,28 @@ class LiveMarketBoardNotifier extends Notifier<LiveMarketState> {
     final sw = Stopwatch()..start();
     try {
       final marketRepo = ref.read(marketRepositoryProvider);
-      final fresh = await marketRepo.getMarketBoard(exchange: 'ALL');
+      final dio = ref.read(dioClientProvider).dio;
+
+      MarketOverviewModel? parsedOverview;
+      final boardFuture = marketRepo.getMarketBoard(exchange: 'ALL');
+      final overviewFuture = dio
+          .get<dynamic>(ApiEndpoints.marketOverview)
+          .then((resp) {
+            if (resp.data is Map) {
+              parsedOverview = MarketOverviewModel.fromJson(
+                Map<String, dynamic>.from(resp.data as Map),
+              );
+            }
+          })
+          .catchError((_) {});
+
+      final results = await Future.wait<dynamic>([boardFuture, overviewFuture]);
+      final fresh = results[0] as List<StockModel>;
       sw.stop();
       if (_disposed) return;
       state = state.copyWith(
         stocks: fresh.isNotEmpty ? fresh : state.stocks,
+        overview: parsedOverview ?? state.overview,
         lastUpdatedAt: DateTime.now(),
         lastLoadDurationMs: sw.elapsedMilliseconds,
         isRefreshing: false,
