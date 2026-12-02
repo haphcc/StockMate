@@ -81,6 +81,31 @@ void main() {
       expect(vi.notificationsTitle, isNot(equals(en.notificationsTitle)));
       expect(vi.depositTitle, isNot(equals(en.depositTitle)));
     });
+
+    test('orderIdWithDate shows Today only for same-day orders', () {
+      const vi = AppLocalizations(Locale('vi'));
+      const en = AppLocalizations(Locale('en'));
+      final now = DateTime(2026, 11, 30, 13, 30);
+      final todayOrder = DateTime(2026, 11, 30, 13, 10);
+      final pastOrder = DateTime(2026, 9, 20, 11, 15);
+
+      expect(
+        vi.orderIdWithDate('59', todayOrder, '13:10', now: now),
+        '59  ·  Hôm nay, 13:10',
+      );
+      expect(
+        en.orderIdWithDate('59', todayOrder, '13:10', now: now),
+        '59  ·  Today, 13:10',
+      );
+      expect(
+        vi.orderIdWithDate('48', pastOrder, '11:15', now: now),
+        '48  ·  20/09/2026, 11:15',
+      );
+      expect(
+        en.orderIdWithDate('48', pastOrder, '11:15', now: now),
+        '48  ·  20/09/2026, 11:15',
+      );
+    });
   });
 
   group('LocaleNotifier provider tests', () {
