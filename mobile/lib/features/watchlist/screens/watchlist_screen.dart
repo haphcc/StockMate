@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,28 +25,43 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
   bool _loading = true;
   String? _loadError;
   String _filter = 'all';
+  Timer? _liveTimer;
+  bool _refreshingWatchlist = false;
 
   @override
   void initState() {
     super.initState();
     _loadWatchlist();
+    _liveTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _loadWatchlist(silent: true),
+    );
   }
 
-  Future<void> _loadWatchlist() async {
-    if (AppConfig.useMock) {
-      setState(() {
-        _symbols
-          ..clear()
-          ..addAll(['FPT', 'MWG', 'SSI', 'HPG']);
-        _quotes
-          ..clear()
-          ..addEntries(_symbols.map((s) => MapEntry(s, stockFor(s))));
-        _loading = false;
-      });
-      return;
-    }
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadWatchlist({bool silent = false}) async {
+    if (_refreshingWatchlist) return;
+    _refreshingWatchlist = true;
     try {
-      final rows = await _api.watchlist();
+      if (AppConfig.useMock) {
+        if (!mounted) return;
+        setState(() {
+          _symbols
+            ..clear()
+            ..addAll(['FPT', 'MWG', 'SSI', 'HPG']);
+          _quotes
+            ..clear()
+            ..addEntries(_symbols.map((s) => MapEntry(s, stockFor(s))));
+          _loading = false;
+        });
+        return;
+      }
+      final rows = await _api.watchlist(live: true);
       if (!mounted) return;
       final quoteRows = rows
           .map(
@@ -65,12 +81,14 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
         _loadError = null;
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() {
           _loading = false;
           _loadError = error.toString();
         });
       }
+    } finally {
+      _refreshingWatchlist = false;
     }
   }
 

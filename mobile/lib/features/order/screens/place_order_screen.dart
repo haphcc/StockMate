@@ -280,7 +280,11 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
       }
     }
     final feeEstimate = estimate * 0.0015;
+    final taxEstimate = _isBuy ? 0.0 : estimate * 0.001;
     final totalBuyRequired = estimate + feeEstimate;
+    final netTotal = _isBuy
+        ? totalBuyRequired
+        : (estimate - feeEstimate - taxEstimate).clamp(0.0, double.infinity);
     final availableShares = _availableSharesBySymbol[_symbol] ?? 0;
 
     final validCash = !_isBuy || (estimate == 0 || totalBuyRequired <= _cashBalance);
@@ -748,6 +752,50 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 11),
+                  Row(
+                    children: [
+                      Text(
+                        l10n.sellTaxEstimate,
+                        style: const TextStyle(
+                          color: AppColors.darkTextSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _isBuy
+                            ? l10n.taxFreeBuy
+                            : '0,1% (${_money(taxEstimate)} ₫)',
+                        style: const TextStyle(
+                          color: AppColors.darkTextSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 20, color: AppColors.darkCardBorder),
+                  Row(
+                    children: [
+                      Text(
+                        _isBuy ? l10n.totalPayable : l10n.estimatedNetProceeds,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_money(netTotal)} ₫',
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -927,6 +975,11 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
     double estimate,
   ) async {
     final l10n = ref.read(l10nProvider);
+    final feeEstimate = estimate * 0.0015;
+    final taxEstimate = _isBuy ? 0.0 : estimate * 0.001;
+    final netTotal = _isBuy
+        ? estimate + feeEstimate
+        : (estimate - feeEstimate - taxEstimate).clamp(0.0, double.infinity);
     final place = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: AppColors.darkSurface,
@@ -953,6 +1006,15 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                 '${price.toStringAsFixed(1)} × 1.000 ₫  ·  $quantity ${l10n.isVietnamese ? 'cp' : 'shares'}',
               ),
               _reviewLine(l10n.expectedValue, '${_money(estimate)} ₫'),
+              _reviewLine(l10n.tradingFeeEstimate, '${_money(feeEstimate)} ₫'),
+              _reviewLine(
+                l10n.sellTaxEstimate,
+                _isBuy ? l10n.taxFreeBuy : '${_money(taxEstimate)} ₫',
+              ),
+              _reviewLine(
+                _isBuy ? l10n.totalPayable : l10n.estimatedNetProceeds,
+                '${_money(netTotal)} ₫',
+              ),
               const SizedBox(height: 16),
               Text(
                 l10n.orderDisclaimer,

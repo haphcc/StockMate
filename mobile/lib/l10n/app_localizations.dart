@@ -373,6 +373,12 @@ class AppLocalizations {
       isVietnamese ? 'Phí giao dịch (0.15%)' : 'Trading Fee (0.15%)';
   String get totalPayable =>
       isVietnamese ? 'Tổng tiền thanh toán' : 'Total Amount';
+  String get sellTaxEstimate =>
+      isVietnamese ? 'Thuế TNCN (0.1%)' : 'Sell Tax (0.1%)';
+  String get taxFreeBuy =>
+      isVietnamese ? 'Miễn thuế (0 ₫)' : 'Tax-free (0 ₫)';
+  String get estimatedNetProceeds =>
+      isVietnamese ? 'Tiền thực nhận ước tính' : 'Estimated Net Proceeds';
   String get availableCashLabel =>
       isVietnamese ? 'Tiền mặt khả dụng' : 'Available Cash';
   String get availableSharesLabel =>

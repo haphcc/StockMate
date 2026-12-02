@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 REQUEST_TIMEOUT = 3.5
 EXCHANGE_REQUEST_TIMEOUT = 5.0
-EXCHANGE_CACHE_TTL_SECONDS = 15.0
+EXCHANGE_CACHE_TTL_SECONDS = 2.0
 VN_TZ = timezone(timedelta(hours=7))
 TWO_PLACES = Decimal("0.01")
 

@@ -10735,6 +10735,20 @@
     "/api/watchlist": {
       "get": {
         "operationId": "get_watchlist_api_watchlist_get",
+        "parameters": [
+          {
+            "description": "Fetch and sync real-time quotes for watchlist stocks",
+            "in": "query",
+            "name": "live",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Fetch and sync real-time quotes for watchlist stocks",
+              "title": "Live",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

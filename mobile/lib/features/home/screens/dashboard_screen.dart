@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/live_clock_badge.dart';
 import '../../../core/widgets/sparkline_chart.dart';
 import '../../../core/widgets/stockmate_brand.dart';
 import '../providers/dashboard_provider.dart';
@@ -151,9 +152,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
     final dashboardAsync = ref.watch(dashboardProvider);
-    final baseStocks = dashboardAsync.value?.marketBoard.isNotEmpty == true
-        ? dashboardAsync.value!.marketBoard
-        : _defaultStocks;
+    final liveMarket = ref.watch(liveMarketBoardProvider);
+    final baseStocks = liveMarket.stocks.isNotEmpty
+        ? liveMarket.stocks
+        : (dashboardAsync.value?.marketBoard.isNotEmpty == true
+              ? dashboardAsync.value!.marketBoard
+              : _defaultStocks);
     final filtered = _getFilteredStocks(baseStocks);
 
     return Scaffold(
@@ -162,7 +166,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: RefreshIndicator(
           color: AppColors.primary,
           backgroundColor: AppColors.darkSurface,
-          onRefresh: () async => ref.refresh(dashboardProvider.future),
+          onRefresh: () async {
+            await Future.wait([
+              ref.refresh(dashboardProvider.future),
+              ref.read(liveMarketBoardProvider.notifier).refresh(),
+            ]);
+          },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(
@@ -1288,6 +1297,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _sortOptions[_selectedSort] ?? ('Top Khối lượng', Icons.bar_chart_rounded);
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1422,7 +1432,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        const LiveClockBadge(showPillBackground: false, fontSize: 11),
+        const SizedBox(height: 8),
         // Columns header with aligned flex
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
