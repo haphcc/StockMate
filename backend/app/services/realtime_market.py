@@ -44,6 +44,7 @@ def clear_live_quote_cache() -> None:
         _exchange_quote_cache.clear()
     with _index_cache_lock:
         _index_overview_cache = None
+    logger.info("[CACHE CLEAR] Cleared exchange and index quote caches")
 
 
 def _to_positive_decimal(raw: Any) -> Decimal | None:
@@ -128,9 +129,17 @@ def fetch_live_stock_quote(symbol: str) -> dict[str, Any] | None:
     """Fetch live quote from SSI iBoard API with timeout and graceful fallback."""
     clean_symbol = symbol.strip().upper()
     url = f"https://iboard-query.ssi.com.vn/stock/{clean_symbol}"
+    req_start = time.monotonic()
     try:
         with httpx.Client(timeout=REQUEST_TIMEOUT, headers=HEADERS) as client:
             response = client.get(url)
+            elapsed_ms = (time.monotonic() - req_start) * 1000
+            logger.info(
+                "[SSI REQUEST] GET %s status=%s elapsed_ms=%.1f (no-cache)",
+                url,
+                response.status_code,
+                elapsed_ms,
+            )
             if response.status_code != 200:
                 return None
             body = response.json()
@@ -139,7 +148,13 @@ def fetch_live_stock_quote(symbol: str) -> dict[str, Any] | None:
                 return None
             return _parse_ssi_quote(data, clean_symbol)
     except Exception as exc:
-        logger.debug("Failed to fetch live quote for %s: %s", clean_symbol, exc)
+        elapsed_ms = (time.monotonic() - req_start) * 1000
+        logger.warning(
+            "[SSI REQUEST] GET %s error=%s elapsed_ms=%.1f (no-cache)",
+            url,
+            exc,
+            elapsed_ms,
+        )
         return None
 
 
@@ -163,9 +178,17 @@ def _fetch_single_index(
     exchange_label: str,
 ) -> dict[str, Any] | None:
     url = f"https://iboard-query.ssi.com.vn/exchange-index/{ssi_id}"
+    req_start = time.monotonic()
     try:
         with httpx.Client(timeout=REQUEST_TIMEOUT, headers=HEADERS) as client:
             response = client.get(url)
+            elapsed_ms = (time.monotonic() - req_start) * 1000
+            logger.info(
+                "[SSI REQUEST] GET %s status=%s elapsed_ms=%.1f",
+                url,
+                response.status_code,
+                elapsed_ms,
+            )
             if response.status_code != 200:
                 return None
             body = response.json()
@@ -192,7 +215,8 @@ def _fetch_single_index(
                 "floor": int(d.get("floor") or 0),
             }
     except Exception as exc:
-        logger.debug("Failed to fetch SSI index %s: %s", ssi_id, exc)
+        elapsed_ms = (time.monotonic() - req_start) * 1000
+        logger.warning("[SSI REQUEST] GET %s error=%s elapsed_ms=%.1f", url, exc, elapsed_ms)
         return None
 
 
@@ -200,13 +224,29 @@ def fetch_live_market_indices(*, use_cache: bool = True) -> dict[str, Any] | Non
     """Fetch live VN-INDEX, VN30, HNX-INDEX and aggregated market breadth from SSI iBoard."""
     global _index_overview_cache
     now = time.monotonic()
+    miss_reason = "bypass"
+    miss_age: float | None = None
     if use_cache:
         with _index_cache_lock:
-            if (
-                _index_overview_cache is not None
-                and (now - _index_overview_cache[0]) < INDEX_CACHE_TTL_SECONDS
-            ):
-                return _index_overview_cache[1]
+            if _index_overview_cache is None:
+                miss_reason = "cold"
+            else:
+                age = now - _index_overview_cache[0]
+                if age < INDEX_CACHE_TTL_SECONDS:
+                    logger.info(
+                        "[CACHE HIT] index_overview age=%.3fs ttl=%.1fs",
+                        age,
+                        INDEX_CACHE_TTL_SECONDS,
+                    )
+                    return _index_overview_cache[1]
+                miss_reason = "expired"
+                miss_age = age
+
+    logger.info(
+        "[CACHE MISS] index_overview reason=%s%s -> requesting SSI indices",
+        miss_reason,
+        f" age={miss_age:.3f}s" if miss_age is not None else "",
+    )
 
     targets = [
         ("VNINDEX", "VN-INDEX", "HOSE"),
@@ -247,28 +287,69 @@ def fetch_live_market_indices(*, use_cache: bool = True) -> dict[str, Any] | Non
     }
     with _index_cache_lock:
         _index_overview_cache = (time.monotonic(), overview)
+    logger.info(
+        "[CACHE REFRESH] index_overview indices=%d ttl=%.1fs",
+        len(indices),
+        INDEX_CACHE_TTL_SECONDS,
+    )
     return overview
 
 
 def _fetch_single_exchange_quotes(exchange: str, *, use_cache: bool) -> dict[str, dict[str, Any]]:
     ex_key = exchange.strip().lower()
     now = time.monotonic()
+    miss_reason = "bypass"
+    miss_age: float | None = None
     if use_cache:
         with _exchange_cache_lock:
             cached = _exchange_quote_cache.get(ex_key)
-            if cached and (now - cached[0]) < EXCHANGE_CACHE_TTL_SECONDS:
-                return cached[1]
+            if cached is None:
+                miss_reason = "cold"
+            else:
+                age = now - cached[0]
+                if age < EXCHANGE_CACHE_TTL_SECONDS:
+                    logger.info(
+                        "[CACHE HIT] exchange=%s age=%.3fs ttl=%.1fs items=%d",
+                        ex_key,
+                        age,
+                        EXCHANGE_CACHE_TTL_SECONDS,
+                        len(cached[1]),
+                    )
+                    return cached[1]
+                miss_reason = "expired"
+                miss_age = age
 
     url = f"https://iboard-query.ssi.com.vn/stock/exchange/{ex_key}"
+    logger.info(
+        "[CACHE MISS] exchange=%s reason=%s%s -> requesting SSI %s",
+        ex_key,
+        miss_reason,
+        f" age={miss_age:.3f}s" if miss_age is not None else "",
+        url,
+    )
     quotes: dict[str, dict[str, Any]] = {}
+    req_start = time.monotonic()
     try:
         with httpx.Client(timeout=EXCHANGE_REQUEST_TIMEOUT, headers=HEADERS) as client:
             response = client.get(url)
+            elapsed_ms = (time.monotonic() - req_start) * 1000
             if response.status_code != 200:
+                logger.info(
+                    "[SSI REQUEST] GET %s status=%s elapsed_ms=%.1f quotes=0",
+                    url,
+                    response.status_code,
+                    elapsed_ms,
+                )
                 return quotes
             body = response.json()
             items = body.get("data")
             if not isinstance(items, list):
+                logger.info(
+                    "[SSI REQUEST] GET %s status=%s elapsed_ms=%.1f quotes=0",
+                    url,
+                    response.status_code,
+                    elapsed_ms,
+                )
                 return quotes
             for item in items:
                 if not isinstance(item, dict):
@@ -279,11 +360,25 @@ def _fetch_single_exchange_quotes(exchange: str, *, use_cache: bool) -> dict[str
                 parsed = _parse_ssi_quote(item, raw_symbol)
                 if parsed is not None:
                     quotes[parsed["symbol"]] = parsed
+            logger.info(
+                "[SSI REQUEST] GET %s status=%s elapsed_ms=%.1f quotes=%d",
+                url,
+                response.status_code,
+                elapsed_ms,
+                len(quotes),
+            )
         if quotes:
             with _exchange_cache_lock:
                 _exchange_quote_cache[ex_key] = (time.monotonic(), quotes)
+            logger.info(
+                "[CACHE REFRESH] exchange=%s items=%d ttl=%.1fs",
+                ex_key,
+                len(quotes),
+                EXCHANGE_CACHE_TTL_SECONDS,
+            )
     except Exception as exc:
-        logger.debug("Failed to fetch SSI exchange quotes for %s: %s", ex_key, exc)
+        elapsed_ms = (time.monotonic() - req_start) * 1000
+        logger.warning("[SSI REQUEST] GET %s error=%s elapsed_ms=%.1f", url, exc, elapsed_ms)
     return quotes
 
 
