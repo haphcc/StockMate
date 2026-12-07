@@ -127,7 +127,10 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            Semantics(
+              identifier: 'deposit_amount_input',
+              container: true,
+              child: TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -138,12 +141,17 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                 hintText: l10n.depositAmountHint,
               ),
             ),
+            ),
             const SizedBox(height: 16),
-            ElevatedButton(
+            Semantics(
+              identifier: 'deposit_generate_qr_btn',
+              button: true,
+              child: ElevatedButton(
               onPressed: _loading || cashAccounts.isEmpty ? null : _create,
               child: _loading
                   ? const CircularProgressIndicator()
                   : Text(l10n.btnGenerateQR),
+            ),
             ),
           ] else ...[
             Text(

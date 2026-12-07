@@ -511,6 +511,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                   _numberField(
                     _price,
                     decimal: true,
+                    semanticsId: 'order_price_input',
                     onChanged: (_) => setState(() => _priceEdited = true),
                   ),
                   if (priceError != null)
@@ -574,7 +575,11 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                         : '${l10n.available}: ${_number(availableShares)} cp',
                   ),
                   const SizedBox(height: 8),
-                  _numberField(_quantity, onChanged: (_) => setState(() {})),
+                  _numberField(
+                    _quantity,
+                    semanticsId: 'order_quantity_input',
+                    onChanged: (_) => setState(() {}),
+                  ),
                   if (_quantity.text.isNotEmpty &&
                       quantity > 0 &&
                       !validQuantity)
@@ -800,7 +805,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            FilledButton(
+            Semantics(
+              identifier: 'order_review_btn',
+              button: true,
+              child: FilledButton(
               onPressed: canSubmit
                   ? () => _reviewOrder(stock.symbol, quantity, price, estimate)
                   : null,
@@ -835,6 +843,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                 ),
               ),
             ),
+            ),
             const SizedBox(height: 10),
             Text(
               l10n.orderCheckHint,
@@ -862,7 +871,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
     final selected = buy == _isBuy;
     final color = buy ? AppColors.primary : AppColors.priceDown;
     return Expanded(
-      child: InkWell(
+      child: Semantics(
+        identifier: buy ? 'order_side_buy' : 'order_side_sell',
+        button: true,
+        child: InkWell(
         onTap: () => setState(() => _isBuy = buy),
         borderRadius: BorderRadius.circular(10),
         child: AnimatedContainer(
@@ -890,6 +902,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -915,9 +928,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
   Widget _numberField(
     TextEditingController controller, {
     bool decimal = false,
+    String? semanticsId,
     ValueChanged<String>? onChanged,
-  }) =>
-      TextField(
+  }) {
+      final field = TextField(
         controller: controller,
         onChanged: onChanged,
         keyboardType: TextInputType.numberWithOptions(decimal: decimal),
@@ -939,6 +953,11 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
           isDense: true,
         ),
       );
+      if (semanticsId != null) {
+        return Semantics(identifier: semanticsId, container: true, child: field);
+      }
+      return field;
+  }
 
   Widget _priceMark(String title, String price, Color color, VoidCallback onTap) => InkWell(
         onTap: onTap,
@@ -1023,7 +1042,10 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: Semantics(
+                  identifier: 'order_confirm_btn',
+                  button: true,
+                  child: FilledButton(
                   onPressed: () => Navigator.pop(context, true),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -1034,6 +1056,7 @@ class _PlaceOrderScreenState extends ConsumerState<PlaceOrderScreen> {
                     l10n.confirmPlaceOrderBtn,
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
+                ),
                 ),
               ),
             ],

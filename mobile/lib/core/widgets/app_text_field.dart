@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
   final String? Function(String?)? validator;
   final void Function(String)? onChanged;
   final bool autofocus;
+  final String? semanticsId;
 
   const AppTextField({
     super.key,
@@ -27,26 +28,12 @@ class AppTextField extends StatelessWidget {
     this.validator,
     this.onChanged,
     this.autofocus = false,
+    this.semanticsId,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (labelWidget != null)
-          labelWidget!
-        else if (labelText != null)
-          Text(
-            labelText!,
-            style: const TextStyle(
-              color: AppColors.darkTextSecondary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        const SizedBox(height: 8),
-        TextFormField(
+    final field = TextFormField(
           controller: controller,
           obscureText: obscureText,
           keyboardType: keyboardType,
@@ -90,7 +77,31 @@ class AppTextField extends StatelessWidget {
               borderSide: const BorderSide(color: AppColors.priceDown, width: 1.5),
             ),
           ),
-        ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (labelWidget != null)
+          labelWidget!
+        else if (labelText != null)
+          Text(
+            labelText!,
+            style: const TextStyle(
+              color: AppColors.darkTextSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        const SizedBox(height: 8),
+        if (semanticsId != null)
+          Semantics(
+            identifier: semanticsId,
+            container: true,
+            child: field,
+          )
+        else
+          field,
       ],
     );
   }

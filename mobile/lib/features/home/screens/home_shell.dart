@@ -52,7 +52,10 @@ class HomeShell extends ConsumerWidget {
                     final destination = destinations[itemIndex];
                     final selected = index == itemIndex;
                     return Expanded(
-                      child: InkWell(
+                      child: Semantics(
+                        identifier: 'nav_tab_$itemIndex',
+                        button: true,
+                        child: InkWell(
                         onTap: () {
                           if (!selected) HapticFeedback.selectionClick();
                           navigationShell.goBranch(
@@ -100,6 +103,7 @@ class HomeShell extends ConsumerWidget {
                           ],
                         ),
                       ),
+                    ),
                     );
                   }),
                 ),

@@ -394,7 +394,10 @@ class _OrderBookScreenState extends ConsumerState<OrderBookScreen> {
           const SizedBox(height: 9),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(
+            child: Semantics(
+              identifier: 'order_cancel_btn',
+              button: true,
+              child: TextButton(
               onPressed: () async {
                 try {
                   if (!AppConfig.useMock) {
@@ -414,6 +417,7 @@ class _OrderBookScreenState extends ConsumerState<OrderBookScreen> {
                 visualDensity: VisualDensity.compact,
               ),
               child: Text(l10n.btnCancelOrder),
+            ),
             ),
           ),
         ],

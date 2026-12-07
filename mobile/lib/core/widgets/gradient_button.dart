@@ -10,6 +10,7 @@ class GradientButton extends StatelessWidget {
   final Widget? trailingIcon;
   final Color? textColor;
   final List<Color>? gradientColors;
+  final String? semanticsId;
 
   const GradientButton({
     super.key,
@@ -21,13 +22,14 @@ class GradientButton extends StatelessWidget {
     this.trailingIcon,
     this.textColor,
     this.gradientColors,
+    this.semanticsId,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = gradientColors ?? const [Color(0xFF00E699), Color(0xFF00C078)];
 
-    return Container(
+    final button = Container(
       width: width,
       height: 54,
       decoration: BoxDecoration(
@@ -93,5 +95,13 @@ class GradientButton extends StatelessWidget {
               ),
       ),
     );
+    if (semanticsId != null) {
+      return Semantics(
+        identifier: semanticsId,
+        button: true,
+        child: button,
+      );
+    }
+    return button;
   }
 }

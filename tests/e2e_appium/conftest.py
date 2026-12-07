@@ -1,0 +1,143 @@
+"""Shared Appium UiAutomator2 & API cross-verification fixtures for System E2E tests."""
+
+import hashlib
+import hmac
+import os
+import subprocess
+from pathlib import Path
+
+import httpx
+import pytest
+from appium import webdriver
+from appium.options.android import UiAutomator2Options
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+DEFAULT_APK = ROOT_DIR / "mobile" / "build" / "app" / "outputs" / "flutter-apk" / "app-debug.apk"
+REPORTS_DIR = ROOT_DIR / "reports" / "e2e_appium"
+
+
+class ApiHelper:
+    """REST client for setting up state and cross-verifying UI against PostgreSQL/FastAPI."""
+
+    def __init__(self, base_url: str) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.client = httpx.Client(base_url=self.base_url, timeout=15.0)
+
+    def login(self, email: str, password: str) -> dict:
+        resp = self.client.post("/api/auth/login", json={"email": email, "password": password})
+        resp.raise_for_status()
+        return resp.json()
+
+    def auth_headers(self, token: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {token}"}
+
+    def accounts(self, token: str) -> list[dict]:
+        resp = self.client.get("/api/accounts", headers=self.auth_headers(token))
+        resp.raise_for_status()
+        return resp.json()
+
+    def assets(self, token: str, account_id: int) -> dict:
+        resp = self.client.get(
+            f"/api/accounts/{account_id}/assets", headers=self.auth_headers(token)
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def orders(self, token: str, account_id: int) -> dict:
+        resp = self.client.get(
+            f"/api/accounts/{account_id}/orders", headers=self.auth_headers(token)
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def send_payos_webhook(self, order_code: int, amount: int, account_id: int, checksum_key: str):
+        data = {
+            "orderCode": order_code,
+            "amount": amount,
+            "description": f"NAP {account_id}",
+        }
+        sorted_parts = [f"{k}={data[k]}" for k in sorted(data.keys())]
+        signature = hmac.new(
+            checksum_key.encode("utf-8"),
+            "&".join(sorted_parts).encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        payload = {"code": "00", "desc": "success", "data": data, "signature": signature}
+        resp = self.client.post("/api/payments/payos/webhook", json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    def close(self) -> None:
+        self.client.close()
+
+
+@pytest.fixture(scope="session")
+def api_helper() -> ApiHelper:
+    base_url = os.environ.get("E2E_API_BASE_URL", "http://127.0.0.1:8000")
+    helper = ApiHelper(base_url)
+    yield helper
+    helper.close()
+
+
+@pytest.fixture(scope="session")
+def appium_driver():
+    appium_url = os.environ.get("APPIUM_SERVER_URL", "http://127.0.0.1:4723")
+    apk_path = Path(os.environ.get("STOCKMATE_APK_PATH", str(DEFAULT_APK)))
+    if not apk_path.exists():
+        pytest.fail(f"APK not found at {apk_path}. Run `flutter build apk --debug` first.")
+
+    options = UiAutomator2Options()
+    options.platform_name = "Android"
+    options.automation_name = "UiAutomator2"
+    options.device_name = os.environ.get("ANDROID_DEVICE_NAME", "Android Emulator")
+    options.app = str(apk_path)
+    options.app_package = "vn.stockmate.stockmate"
+    options.app_activity = ".MainActivity"
+    options.auto_grant_permissions = True
+    options.new_command_timeout = 180
+    options.no_reset = False
+
+    driver = webdriver.Remote(appium_url, options=options)
+    driver.implicitly_wait(3)
+    yield driver
+    driver.quit()
+
+
+@pytest.fixture()
+def fresh_app(appium_driver):
+    """Ensure clean app launch for each test case."""
+    appium_driver.terminate_app("vn.stockmate.stockmate")
+    appium_driver.activate_app("vn.stockmate.stockmate")
+    yield appium_driver
+
+
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+    if rep.when == "call" and rep.failed:
+        driver = item.funcargs.get("appium_driver") or item.funcargs.get("fresh_app")
+        if driver is not None:
+            REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+            safe_name = item.name.replace("/", "_").replace(":", "_")
+            try:
+                driver.save_screenshot(str(REPORTS_DIR / f"{safe_name}.png"))
+            except Exception:
+                pass
+            try:
+                (REPORTS_DIR / f"{safe_name}.xml").write_text(driver.page_source, encoding="utf-8")
+            except Exception:
+                pass
+            try:
+                logcat = subprocess.run(
+                    ["adb", "logcat", "-d", "-t", "200"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                (REPORTS_DIR / f"{safe_name}_logcat.txt").write_text(
+                    logcat.stdout, encoding="utf-8"
+                )
+            except Exception:
+                pass

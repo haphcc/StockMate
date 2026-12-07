@@ -146,6 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                 // Account / Email Field
                 AppTextField(
+                  semanticsId: 'login_email_input',
                   labelText: l10n.accountLabel,
                   hintText: l10n.accountHint,
                   controller: _accountController,
@@ -167,6 +168,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                 // Password Field
                 AppTextField(
+                  semanticsId: 'login_password_input',
                   labelText: l10n.passwordLabel,
                   hintText: l10n.passwordHint,
                   controller: _passwordController,
@@ -255,6 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                 // Login Button
                 GradientButton(
+                  semanticsId: 'login_submit_btn',
                   text: l10n.loginButton,
                   isLoading: isLoading,
                   trailingIcon: const Icon(
@@ -286,14 +289,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           fontSize: 13,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => context.push('/register'),
-                        child: Text(
-                          l10n.registerNow,
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                      Semantics(
+                        identifier: 'login_register_link',
+                        button: true,
+                        child: GestureDetector(
+                          onTap: () => context.push('/register'),
+                          child: Text(
+                            l10n.registerNow,
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),

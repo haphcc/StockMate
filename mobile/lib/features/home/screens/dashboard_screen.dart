@@ -635,16 +635,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      cashLabel,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.3,
+                    Semantics(
+                      identifier: 'dashboard_cash_balance',
+                      child: Text(
+                        cashLabel,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -652,7 +655,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               const SizedBox(width: 12),
               Material(
                 color: Colors.transparent,
-                child: InkWell(
+                child: Semantics(
+                  identifier: 'deposit_btn',
+                  button: true,
+                  child: InkWell(
                   onTap: () => context.push('/deposit'),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
@@ -688,6 +694,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
+                ),
                 ),
               ),
             ],

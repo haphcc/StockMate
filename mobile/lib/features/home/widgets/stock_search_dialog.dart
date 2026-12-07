@@ -116,7 +116,10 @@ class _StockSearchDialogState extends ConsumerState<StockSearchDialog> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.darkCardBorder),
                       ),
-                      child: TextField(
+                      child: Semantics(
+                        identifier: 'stock_search_input',
+                        container: true,
+                        child: TextField(
                         controller: _searchController,
                         autofocus: true,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
@@ -137,6 +140,7 @@ class _StockSearchDialogState extends ConsumerState<StockSearchDialog> {
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                         ),
+                      ),
                       ),
                     ),
                   ),

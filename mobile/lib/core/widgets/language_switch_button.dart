@@ -65,7 +65,10 @@ class LanguageSwitchButton extends ConsumerWidget {
     required String label,
     required bool isActive,
   }) {
-    return GestureDetector(
+    return Semantics(
+      identifier: 'lang_opt_$code',
+      button: true,
+      child: GestureDetector(
       key: ValueKey('lang_opt_$code'),
       onTap: () {
         if (!isActive) {
@@ -120,6 +123,7 @@ class LanguageSwitchButton extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -334,6 +334,7 @@ class _AdminStockFormScreenState extends ConsumerState<AdminStockFormScreen> {
             ),
             const SizedBox(height: 16),
             AppTextField(
+              semanticsId: 'admin_stock_current_input',
               labelText: isVi ? 'Giá hiện tại' : 'Current Price',
               controller: _current,
               keyboardType: TextInputType.number,
@@ -341,6 +342,7 @@ class _AdminStockFormScreenState extends ConsumerState<AdminStockFormScreen> {
             ),
             const SizedBox(height: 16),
             AppTextField(
+              semanticsId: 'admin_stock_ref_input',
               labelText: isVi ? 'Giá tham chiếu' : 'Reference Price',
               controller: _reference,
               keyboardType: TextInputType.number,
@@ -348,6 +350,7 @@ class _AdminStockFormScreenState extends ConsumerState<AdminStockFormScreen> {
             ),
             const SizedBox(height: 16),
             AppTextField(
+              semanticsId: 'admin_stock_ceiling_input',
               labelText: _isEdit
                   ? (isVi ? 'Giá trần' : 'Ceiling Price')
                   : (isVi
@@ -360,6 +363,7 @@ class _AdminStockFormScreenState extends ConsumerState<AdminStockFormScreen> {
             ),
             const SizedBox(height: 16),
             AppTextField(
+              semanticsId: 'admin_stock_floor_input',
               labelText: _isEdit
                   ? (isVi ? 'Giá sàn' : 'Floor Price')
                   : (isVi
@@ -395,6 +399,7 @@ class _AdminStockFormScreenState extends ConsumerState<AdminStockFormScreen> {
             ),
             const SizedBox(height: 28),
             GradientButton(
+              semanticsId: 'admin_stock_save_btn',
               text: _isEdit
                   ? (isVi ? 'Lưu thay đổi' : 'Save Changes')
                   : (isVi ? 'Thêm mã cổ phiếu' : 'Add Stock Symbol'),

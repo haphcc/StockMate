@@ -269,16 +269,21 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: _toggleSaved,
-                      icon: Icon(
-                        _saved
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        color: _saved ? AppColors.primary : Colors.white,
-                      ),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.darkCard,
+                    Semantics(
+                      identifier: 'stock_detail_watchlist_btn',
+                      button: true,
+                      child: IconButton(
+                        tooltip: 'Watchlist',
+                        onPressed: _toggleSaved,
+                        icon: Icon(
+                          _saved
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          color: _saved ? AppColors.primary : Colors.white,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.darkCard,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -391,31 +396,39 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
           child: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () => context.go(
-                    '/home/trade?symbol=${stock.symbol}&side=SELL',
+                child: Semantics(
+                  identifier: 'stock_detail_sell_btn',
+                  button: true,
+                  child: OutlinedButton(
+                    onPressed: () => context.go(
+                      '/home/trade?symbol=${stock.symbol}&side=SELL',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.priceDown,
+                      side: const BorderSide(color: AppColors.priceDown),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: Text(l10n.orderSell),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.priceDown,
-                    side: const BorderSide(color: AppColors.priceDown),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(l10n.orderSell),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: FilledButton.icon(
-                  onPressed: () =>
-                      context.go('/home/trade?symbol=${stock.symbol}&side=BUY'),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(l10n.actionTradeBuy),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: const Color(0xFF06251C),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                child: Semantics(
+                  identifier: 'stock_detail_buy_btn',
+                  button: true,
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        context.go('/home/trade?symbol=${stock.symbol}&side=BUY'),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(l10n.actionTradeBuy),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: const Color(0xFF06251C),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
               ),
@@ -459,17 +472,21 @@ class _StockDetailScreenState extends ConsumerState<StockDetailScreen> {
                 .map(
                   (range) => Padding(
                     padding: const EdgeInsets.only(right: 7),
-                    child: FilterChipPill(
-                      label: range,
-                      selected: _range == range,
-                      onTap: () {
-                        setState(() {
-                          _range = range;
-                          _selectedCandleIndex = null;
-                          _hoveredCandleIndex = null;
-                        });
-                        _loadCandles();
-                      },
+                    child: Semantics(
+                      identifier: 'chart_range_$range',
+                      button: true,
+                      child: FilterChipPill(
+                        label: range,
+                        selected: _range == range,
+                        onTap: () {
+                          setState(() {
+                            _range = range;
+                            _selectedCandleIndex = null;
+                            _hoveredCandleIndex = null;
+                          });
+                          _loadCandles();
+                        },
+                      ),
                     ),
                   ),
                 )

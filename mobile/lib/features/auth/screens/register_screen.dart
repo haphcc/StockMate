@@ -226,6 +226,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
+                  semanticsId: 'reg_fullname_input',
                   hintText: l10n.fullNameHint,
                   controller: _nameController,
                   validator: (value) =>
@@ -245,6 +246,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
+                  semanticsId: 'reg_email_input',
                   hintText: l10n.emailHint,
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -270,6 +272,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
+                  semanticsId: 'reg_phone_input',
                   hintText: l10n.phoneHint,
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
@@ -295,6 +298,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
+                  semanticsId: 'reg_password_input',
                   hintText: l10n.passwordRegisterHint,
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -370,6 +374,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
+                  semanticsId: 'reg_confirm_password_input',
                   hintText: l10n.confirmPasswordHint,
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirmPassword,
@@ -515,6 +520,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                 // CTA Button
                 GradientButton(
+                  semanticsId: 'reg_submit_btn',
                   text: l10n.registerButton,
                   isLoading: isLoading,
                   trailingIcon: const Icon(
