@@ -1,5 +1,7 @@
 """Page Objects for HomeShell navigation, Dashboard, StockDetail, and Watchlist."""
 
+from appium.webdriver.common.appiumby import AppiumBy
+
 from .base_page import BasePage
 
 
@@ -51,6 +53,28 @@ class DashboardPage(BasePage):
 
     def open_deposit(self) -> None:
         self.click(self.DEPOSIT_BTN)
+
+    def filter_exchange(self, exchange: str) -> None:
+        self.click((AppiumBy.XPATH, f'//*[starts-with(@content-desc, "{exchange}\n")]'))
+
+    def switch_to_account(
+        self, account_number: str, current_account_number: str | None = None
+    ) -> None:
+        if self.exists(BasePage.by_desc_contains("Chọn tài khoản"), timeout=3):
+            self.click(BasePage.by_desc_contains("Chọn tài khoản"))
+        elif self.exists(BasePage.by_desc_contains("Select Account"), timeout=2):
+            self.click(BasePage.by_desc_contains("Select Account"))
+        elif current_account_number:
+            self.click(BasePage.by_desc_contains(current_account_number))
+        else:
+            self.click(BasePage.by_desc_starts_with("Tài khoản 0"))
+        self.click(BasePage.by_desc_contains(account_number))
+
+    def open_notifications(self) -> None:
+        if self.exists(BasePage.by_acc_id("Thông báo"), timeout=4):
+            self.click(BasePage.by_acc_id("Thông báo"))
+        else:
+            self.click(BasePage.by_desc_contains("Notification"))
 
     def open_profile_menu_and_logout(self) -> None:
         if self.exists(BasePage.by_desc_contains("Tài khoản"), timeout=4):

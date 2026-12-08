@@ -34,8 +34,25 @@ def test_st_mkt_market_chart_watchlist_and_empty_search(fresh_app, api_helper):
         detail.select_chart_range(r)
         assert detail.wait_any_text_or_desc("FPT")
 
-    # ST-MKT-04: Thêm và xóa khỏi Watchlist
+    # ST-MKT-04: Thêm vào Watchlist, kiểm tra xuất hiện và xóa khỏi Watchlist trên UI
     detail.toggle_watchlist()
     fresh_app.back()
     nav.open_watchlist()
     assert dash.wait_any_text_or_desc("FPT", timeout=10)
+
+    dash.click(BasePage.by_desc_contains("FPT"))
+    detail.toggle_watchlist()
+    detail.wait_any_text_or_desc("FPT", timeout=4)
+    fresh_app.back()
+    assert dash.wait_any_text_or_desc("VNM", timeout=8)
+    detail.wait.until(lambda d: "FPT" not in d.page_source)
+
+    # ST-MKT-01 (phần lọc sàn): Quay lại Thị trường chọn bộ lọc HOSE / HNX / Tất cả
+    nav.open_market()
+    dash.filter_exchange("HOSE")
+    assert dash.wait_any_text_or_desc("FPT", timeout=8)
+    dash.filter_exchange("HNX")
+    assert dash.wait_any_text_or_desc("SHS", timeout=8) or dash.wait_any_text_or_desc(
+        "HNX", timeout=6
+    )
+    dash.filter_exchange("Tất cả")

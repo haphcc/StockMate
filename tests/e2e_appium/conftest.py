@@ -55,6 +55,92 @@ class ApiHelper:
     def remove_watchlist(self, token: str, symbol: str) -> None:
         self.client.delete(f"/api/watchlist/{symbol}", headers=self.auth_headers(token))
 
+    def register(self, full_name: str, email: str, phone_number: str, password: str) -> dict:
+        resp = self.client.post(
+            "/api/auth/register",
+            json={
+                "full_name": full_name,
+                "email": email,
+                "phone_number": phone_number,
+                "password": password,
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def portfolios(self, token: str, account_id: int) -> list[dict]:
+        resp = self.client.get(
+            f"/api/accounts/{account_id}/portfolio", headers=self.auth_headers(token)
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def notifications(self, token: str) -> list[dict]:
+        resp = self.client.get("/api/notifications", headers=self.auth_headers(token))
+        resp.raise_for_status()
+        return resp.json()
+
+    def stock_detail(self, token: str, symbol: str) -> dict:
+        resp = self.client.get(f"/api/stocks/{symbol}", headers=self.auth_headers(token))
+        resp.raise_for_status()
+        return resp.json()
+
+    def admin_login(self) -> str:
+        return self.login("an.nguyen@gmail.com", "Matkhau@123")["access_token"]
+
+    def admin_create_account(self, admin_token: str, customer_id: int, cash_balance: str) -> dict:
+        resp = self.client.post(
+            "/api/admin/accounts",
+            headers=self.auth_headers(admin_token),
+            json={
+                "customer_id": customer_id,
+                "account_type": "CASH",
+                "cash_balance": cash_balance,
+                "status": "ACTIVE",
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def admin_create_portfolio(
+        self,
+        admin_token: str,
+        account_id: int,
+        stock_symbol: str,
+        quantity: int,
+        available_quantity: int,
+        average_price: str,
+    ) -> dict:
+        resp = self.client.post(
+            "/api/admin/portfolios",
+            headers=self.auth_headers(admin_token),
+            json={
+                "account_id": account_id,
+                "stock_symbol": stock_symbol,
+                "quantity": quantity,
+                "available_quantity": available_quantity,
+                "blocked_quantity": 0,
+                "average_price": average_price,
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def admin_customers(self, admin_token: str, q: str) -> list[dict]:
+        resp = self.client.get(
+            "/api/admin/customers",
+            headers=self.auth_headers(admin_token),
+            params={"q": q},
+        )
+        resp.raise_for_status()
+        return resp.json()["items"]
+
+    def admin_delete_customer(self, admin_token: str, customer_id: int) -> None:
+        self.client.delete(
+            f"/api/admin/customers/{customer_id}",
+            headers=self.auth_headers(admin_token),
+        )
+
     def send_payos_webhook(self, order_code: int, amount: int, account_id: int, checksum_key: str):
         data = {
             "orderCode": order_code,

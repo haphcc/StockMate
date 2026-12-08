@@ -27,6 +27,16 @@ class PlaceOrderPage(BasePage):
     def submit_order(self) -> None:
         self.click(self.REVIEW_BTN)
         self.click(self.CONFIRM_BTN)
+        self.hide_keyboard_safe()
+        try:
+            sb = self.find(BasePage.by_desc_contains("Đã gửi lệnh"), timeout=6)
+            r = sb.rect
+            cx = r["x"] + r["width"] // 2
+            cy = r["y"] + r["height"] // 2
+            self.driver.swipe(cx, cy, cx, cy + 250, 200)
+            self.wait.until(lambda d: "Xem sổ lệnh" not in d.page_source)
+        except Exception:
+            pass
 
 
 class OrderBookPage(BasePage):

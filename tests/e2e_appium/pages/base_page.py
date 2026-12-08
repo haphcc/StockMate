@@ -30,6 +30,20 @@ class BasePage:
         )
 
     @staticmethod
+    def by_desc_starts_with(prefix: str) -> tuple[str, str]:
+        return (
+            AppiumBy.ANDROID_UIAUTOMATOR,
+            f'new UiSelector().descriptionStartsWith("{prefix}")',
+        )
+
+    @staticmethod
+    def by_desc_matches(pattern: str) -> tuple[str, str]:
+        return (
+            AppiumBy.ANDROID_UIAUTOMATOR,
+            f'new UiSelector().descriptionMatches("{pattern}")',
+        )
+
+    @staticmethod
     def by_text_contains(text: str) -> tuple[str, str]:
         return (
             AppiumBy.ANDROID_UIAUTOMATOR,

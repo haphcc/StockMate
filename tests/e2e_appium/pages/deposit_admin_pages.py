@@ -28,6 +28,30 @@ class AdminPage(BasePage):
         else:
             self.click(BasePage.by_desc_contains("giá trần/sàn"))
 
+    def open_customers(self) -> None:
+        if self.exists(BasePage.by_desc_contains("thêm, sửa, khóa, xóa"), timeout=4):
+            self.click(BasePage.by_desc_contains("thêm, sửa, khóa, xóa"))
+        else:
+            self.click(BasePage.by_desc_contains("list, add, edit, lock"))
+
+    def open_customer_detail(self, keyword: str) -> None:
+        if not self.exists(BasePage.by_desc_contains(keyword), timeout=4):
+            search = self.find((AppiumBy.CLASS_NAME, "android.widget.EditText"), timeout=8)
+            search.click()
+            search.send_keys(keyword)
+            self.hide_keyboard_safe()
+        self.click(BasePage.by_desc_contains(keyword))
+
+    def lock_current_customer(self) -> None:
+        if self.exists(BasePage.by_desc_contains("Khóa tài khoản"), timeout=6):
+            self.click(BasePage.by_desc_contains("Khóa tài khoản"))
+        else:
+            self.click(BasePage.by_desc_contains("Lock Account"))
+        if self.exists(BasePage.by_acc_id("Khóa"), timeout=4):
+            self.click(BasePage.by_acc_id("Khóa"))
+        else:
+            self.click(BasePage.by_acc_id("Lock"))
+
     def open_stock_edit(self, symbol: str) -> None:
         if not self.exists(BasePage.by_desc_contains(symbol), timeout=4):
             search = self.find((AppiumBy.CLASS_NAME, "android.widget.EditText"), timeout=8)
