@@ -5,8 +5,11 @@ from tests.e2e_appium.pages.base_page import BasePage
 from tests.e2e_appium.pages.home_pages import DashboardPage, HomeNav, StockDetailPage
 
 
-def test_st_mkt_market_chart_watchlist_and_empty_search(fresh_app):
+def test_st_mkt_market_chart_watchlist_and_empty_search(fresh_app, api_helper):
     """ST-MKT-01, ST-MKT-03, ST-MKT-04, ST-MKT-06."""
+    tokens = api_helper.login("bich.tran@gmail.com", "Matkhau@123")
+    api_helper.remove_watchlist(tokens["access_token"], "FPT")
+
     login = LoginPage(fresh_app)
     assert login.is_loaded()
     login.login("bich.tran@gmail.com", "Matkhau@123")

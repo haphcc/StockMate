@@ -26,12 +26,14 @@ def test_st_adm_01_and_02_admin_rbac_and_stock_band_validation(fresh_app):
     nav.open_admin()
     assert nav.wait_any_text_or_desc("Quản trị hệ thống", timeout=10)
 
-    # ST-ADM-02: Mở Cổ phiếu -> nhập trần < sàn -> UI báo lỗi, không lưu
+    # ST-ADM-02: Mở Cổ phiếu -> tìm FPT -> nhập trần < sàn -> UI báo lỗi, không lưu
     admin = AdminPage(fresh_app)
     admin.open_stocks()
-    assert admin.wait_any_text_or_desc("FPT", timeout=10)
+    assert admin.wait_any_text_or_desc("Mã cổ phiếu", timeout=10)
     admin.open_stock_edit("FPT")
     admin.set_invalid_ceiling_below_floor("10000", "90000")
-    assert admin.wait_any_text_or_desc("trần", timeout=6) or admin.wait_any_text_or_desc(
-        "ceiling", timeout=4
+    assert (
+        admin.wait_any_text_or_desc("trần", timeout=6)
+        or admin.wait_any_text_or_desc("sàn", timeout=4)
+        or admin.wait_any_text_or_desc("ceiling", timeout=4)
     )

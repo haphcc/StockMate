@@ -16,12 +16,18 @@ def test_st_ord_match_sell_guard_and_notifications(fresh_app):
     assert nav.exists(HomeNav.TAB_TRADE, timeout=20)
     nav.open_trade()
 
-    # ST-ORD-08: Chuyển sang SELL kiểm tra chặn bán cổ phiếu chưa khả dụng / đang chờ T+2
+    # ST-ORD-08: Chuyển sang SELL, nhập quá số lượng khả dụng -> UI chặn bán
     order_page = PlaceOrderPage(fresh_app)
     order_page.choose_sell()
     assert order_page.wait_any_text_or_desc(
-        "khả dụng", timeout=8
-    ) or order_page.wait_any_text_or_desc("available", timeout=4)
+        "Khả dụng", timeout=8
+    ) or order_page.wait_any_text_or_desc("Available", timeout=4)
+    order_page.set_price_and_quantity("48.0", "5000")
+    assert (
+        order_page.wait_any_text_or_desc("khả dụng", timeout=6)
+        or order_page.wait_any_text_or_desc("insufficient", timeout=4)
+        or order_page.wait_any_text_or_desc("Available", timeout=4)
+    )
 
     # ST-NOT-01: Mở thông báo từ màn hình chính
     nav.open_market()

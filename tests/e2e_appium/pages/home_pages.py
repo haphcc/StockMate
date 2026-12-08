@@ -53,18 +53,18 @@ class DashboardPage(BasePage):
         self.click(self.DEPOSIT_BTN)
 
     def open_profile_menu_and_logout(self) -> None:
-        if self.exists(BasePage.by_desc_contains("Tài khoản"), timeout=3):
+        if self.exists(BasePage.by_desc_contains("Tài khoản"), timeout=4):
             self.click(BasePage.by_desc_contains("Tài khoản"))
         else:
             self.click(BasePage.by_desc_contains("Account"))
-        if self.exists(BasePage.by_desc_contains("Đăng xuất"), timeout=3):
+        if self.exists(BasePage.by_desc_contains("Đăng xuất"), timeout=4):
             self.click(BasePage.by_desc_contains("Đăng xuất"))
         else:
             self.click(BasePage.by_desc_contains("Log Out"))
-        if self.exists(BasePage.by_desc_contains("Xác nhận"), timeout=3):
-            self.click(BasePage.by_desc_contains("Xác nhận"))
+        if self.exists(BasePage.by_acc_id("Xác nhận"), timeout=4):
+            self.click(BasePage.by_acc_id("Xác nhận"))
         else:
-            self.click(BasePage.by_desc_contains("Confirm"))
+            self.click(BasePage.by_acc_id("Confirm"))
 
 
 class StockDetailPage(BasePage):
@@ -73,7 +73,17 @@ class StockDetailPage(BasePage):
     SELL_BTN = BasePage.by_res_id("stock_detail_sell_btn")
 
     def select_chart_range(self, range_name: str) -> None:
-        self.click(BasePage.by_res_id(f"chart_range_{range_name}"))
+        res_loc = BasePage.by_res_id(f"chart_range_{range_name}")
+        acc_loc = BasePage.by_acc_id(range_name)
+        if self.exists(res_loc, timeout=2):
+            self.click(res_loc)
+        elif self.exists(acc_loc, timeout=2):
+            self.click(acc_loc)
+        else:
+            self.click(acc_loc)
 
     def toggle_watchlist(self) -> None:
-        self.click(self.WATCHLIST_BTN)
+        if self.exists(self.WATCHLIST_BTN, timeout=2):
+            self.click(self.WATCHLIST_BTN)
+        else:
+            self.click(BasePage.by_acc_id("Watchlist"))

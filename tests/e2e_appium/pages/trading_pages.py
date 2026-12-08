@@ -12,9 +12,11 @@ class PlaceOrderPage(BasePage):
     CONFIRM_BTN = BasePage.by_res_id("order_confirm_btn")
 
     def choose_buy(self) -> None:
+        self.find(self.SIDE_BUY, timeout=15)
         self.click(self.SIDE_BUY)
 
     def choose_sell(self) -> None:
+        self.find(self.SIDE_SELL, timeout=15)
         self.click(self.SIDE_SELL)
 
     def set_price_and_quantity(self, price_k: str, quantity: str) -> None:

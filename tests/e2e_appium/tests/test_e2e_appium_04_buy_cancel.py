@@ -18,20 +18,20 @@ def test_st_ord_buy_pending_validation_and_cancel(fresh_app):
     order_page = PlaceOrderPage(fresh_app)
     order_page.choose_buy()
 
-    # ST-ORD-05: Nhập sai bội số 100 -> UI cảnh báo, không cho đặt
-    order_page.set_price_and_quantity("90.0", "150")
+    # ST-ORD-05: Nhập sai bội số 100 -> UI cảnh báo (giá trong biên độ FPT 43.95..50.5)
+    order_page.set_price_and_quantity("46.0", "150")
     assert order_page.wait_any_text_or_desc(
         "bội số", timeout=6
-    ) or order_page.wait_any_text_or_desc("100", timeout=4)
+    ) or order_page.wait_any_text_or_desc("multiple of 100", timeout=4)
 
-    # ST-ORD-07: Nhập sai bước giá HOSE (>= 50k bước 100đ -> 100.025 = 100,025đ)
-    order_page.set_price_and_quantity("100.025", "100")
+    # ST-ORD-07: Nhập sai bước giá HOSE (10k..49.95k bước 50đ -> 46.02 không chia hết cho 0.05)
+    order_page.set_price_and_quantity("46.02", "100")
     assert order_page.wait_any_text_or_desc(
-        "bước giá", timeout=6
-    ) or order_page.wait_any_text_or_desc("Tick", timeout=4)
+        "Bước giá", timeout=6
+    ) or order_page.wait_any_text_or_desc("Tick size", timeout=4)
 
-    # ST-ORD-01: Đặt BUY LO hợp lệ và kiểm tra trên Sổ lệnh -> ST-ORD-02: Hủy lệnh PENDING
-    order_page.set_price_and_quantity("90.0", "100")
+    # ST-ORD-01: Đặt BUY LO hợp lệ (45.0 < giá khớp 48.35 -> PENDING) -> ST-ORD-02: Hủy lệnh PENDING
+    order_page.set_price_and_quantity("45.0", "100")
     order_page.submit_order()
 
     nav.open_orders()

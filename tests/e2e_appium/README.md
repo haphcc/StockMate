@@ -9,15 +9,18 @@ Bộ kiểm thử hệ thống tự động theo thiết kế Chương 2 (Mục 
    cd backend
    python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
    ```
-3. Android Emulator đang chạy (`adb devices` thấy `emulator-5554` ở trạng thái `device`).
-4. Build APK debug:
+3. Khởi động Android Emulator `stockmate_api34` và kiểm tra thiết bị (`adb devices` thấy `emulator-5554` ở trạng thái `device`):
+   ```powershell
+   emulator -avd stockmate_api34 -no-snapshot -no-boot-anim
+   ```
+4. Build APK debug (nếu vừa sửa code Flutter):
    ```powershell
    cd mobile
    flutter build apk --debug
    ```
 5. Khởi động Appium Server (terminal riêng):
    ```powershell
-   appium
+   appium --port 4723
    ```
 
 ## 2. Chạy kiểm thử và xuất báo cáo

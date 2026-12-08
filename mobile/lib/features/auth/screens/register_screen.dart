@@ -455,32 +455,36 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InkWell(
-                      onTap: () => setState(() => _agreeTerms = !_agreeTerms),
-                      borderRadius: BorderRadius.circular(4),
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        margin: const EdgeInsets.only(top: 2),
-                        decoration: BoxDecoration(
-                          color: _agreeTerms
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
+                    Semantics(
+                      identifier: 'reg_terms_checkbox',
+                      container: true,
+                      child: InkWell(
+                        onTap: () => setState(() => _agreeTerms = !_agreeTerms),
+                        borderRadius: BorderRadius.circular(4),
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          margin: const EdgeInsets.only(top: 2),
+                          decoration: BoxDecoration(
                             color: _agreeTerms
                                 ? AppColors.primary
-                                : AppColors.darkTextMuted,
-                            width: 1.5,
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: _agreeTerms
+                                  ? AppColors.primary
+                                  : AppColors.darkTextMuted,
+                              width: 1.5,
+                            ),
                           ),
+                          child: _agreeTerms
+                              ? const Icon(
+                                  Icons.check,
+                                  size: 14,
+                                  color: Color(0xFF0B1410),
+                                )
+                              : null,
                         ),
-                        child: _agreeTerms
-                            ? const Icon(
-                                Icons.check,
-                                size: 14,
-                                color: Color(0xFF0B1410),
-                              )
-                            : null,
                       ),
                     ),
                     const SizedBox(width: 10),

@@ -40,13 +40,33 @@ class BasePage:
         wait = self.wait if timeout is None else WebDriverWait(self.driver, timeout)
         return wait.until(EC.presence_of_element_located(locator))
 
+    def scroll_down(self) -> None:
+        size = self.driver.get_window_size()
+        x = size["width"] // 2
+        start_y = int(size["height"] * 0.75)
+        end_y = int(size["height"] * 0.25)
+        self.driver.swipe(x, start_y, x, end_y, 350)
+
+    def find_or_scroll(
+        self, locator: tuple[str, str], timeout: int | None = None, max_swipes: int = 3
+    ):
+        short_timeout = 3 if max_swipes > 0 else timeout
+        for _ in range(max_swipes):
+            try:
+                return self.find(locator, timeout=short_timeout)
+            except TimeoutException:
+                self.hide_keyboard_safe()
+                self.scroll_down()
+        return self.find(locator, timeout=timeout)
+
     def click(self, locator: tuple[str, str], timeout: int | None = None) -> None:
+        self.find_or_scroll(locator, timeout=timeout)
         wait = self.wait if timeout is None else WebDriverWait(self.driver, timeout)
         el = wait.until(EC.element_to_be_clickable(locator))
         el.click()
 
     def type_text(self, container_locator: tuple[str, str], text: str) -> None:
-        el = self.find(container_locator)
+        el = self.find_or_scroll(container_locator)
         el.click()
         # Flutter TextField inside Semantics container may put EditText as child
         try:

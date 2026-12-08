@@ -11,8 +11,8 @@ class LoginPage(BasePage):
     LANG_VI = BasePage.by_res_id("lang_opt_vi")
     LANG_EN = BasePage.by_res_id("lang_opt_en")
 
-    def is_loaded(self) -> bool:
-        return self.exists(self.SUBMIT_BTN, timeout=10)
+    def is_loaded(self, timeout: int = 40) -> bool:
+        return self.exists(self.SUBMIT_BTN, timeout=timeout)
 
     def login(self, email: str, password: str) -> None:
         self.type_text(self.EMAIL_INPUT, email)

@@ -10,8 +10,10 @@ import httpx
 import pytest
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
+from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT_DIR / "backend" / ".env")
 DEFAULT_APK = ROOT_DIR / "mobile" / "build" / "app" / "outputs" / "flutter-apk" / "app-debug.apk"
 REPORTS_DIR = ROOT_DIR / "reports" / "e2e_appium"
 
@@ -49,6 +51,9 @@ class ApiHelper:
         )
         resp.raise_for_status()
         return resp.json()
+
+    def remove_watchlist(self, token: str, symbol: str) -> None:
+        self.client.delete(f"/api/watchlist/{symbol}", headers=self.auth_headers(token))
 
     def send_payos_webhook(self, order_code: int, amount: int, account_id: int, checksum_key: str):
         data = {
@@ -105,9 +110,16 @@ def appium_driver():
 
 @pytest.fixture()
 def fresh_app(appium_driver):
-    """Ensure clean app launch for each test case."""
-    appium_driver.terminate_app("vn.stockmate.stockmate")
-    appium_driver.activate_app("vn.stockmate.stockmate")
+    """Ensure clean app launch (cleared storage/session) for each test case."""
+    pkg = "vn.stockmate.stockmate"
+    appium_driver.terminate_app(pkg)
+    subprocess.run(["adb", "shell", "pm", "clear", pkg], capture_output=True, check=False)
+    subprocess.run(
+        ["adb", "shell", "pm", "grant", pkg, "android.permission.POST_NOTIFICATIONS"],
+        capture_output=True,
+        check=False,
+    )
+    appium_driver.activate_app(pkg)
     yield appium_driver
 
 

@@ -1,5 +1,7 @@
 """Page Objects for Deposit and Admin screens."""
 
+from appium.webdriver.common.appiumby import AppiumBy
+
 from .base_page import BasePage
 
 
@@ -19,12 +21,19 @@ class AdminPage(BasePage):
     STOCK_SAVE_BTN = BasePage.by_res_id("admin_stock_save_btn")
 
     def open_stocks(self) -> None:
-        if self.exists(BasePage.by_desc_contains("Mã cổ phiếu"), timeout=4):
-            self.click(BasePage.by_desc_contains("Mã cổ phiếu"))
+        if self.exists(BasePage.by_desc_contains("giá trần/sàn"), timeout=4):
+            self.click(BasePage.by_desc_contains("giá trần/sàn"))
+        elif self.exists(BasePage.by_desc_contains("ceil/floor"), timeout=3):
+            self.click(BasePage.by_desc_contains("ceil/floor"))
         else:
-            self.click(BasePage.by_desc_contains("Stock Symbols"))
+            self.click(BasePage.by_desc_contains("giá trần/sàn"))
 
     def open_stock_edit(self, symbol: str) -> None:
+        if not self.exists(BasePage.by_desc_contains(symbol), timeout=4):
+            search = self.find((AppiumBy.CLASS_NAME, "android.widget.EditText"), timeout=8)
+            search.click()
+            search.send_keys(symbol)
+            self.hide_keyboard_safe()
         self.click(BasePage.by_desc_contains(symbol))
 
     def set_invalid_ceiling_below_floor(self, ceiling: str, floor: str) -> None:

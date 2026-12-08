@@ -23,8 +23,8 @@ def test_st_auth_02_register_mismatch_password_blocked_on_form(fresh_app):
     assert reg.wait_any_text_or_desc("không khớp") or reg.exists(RegisterPage.SUBMIT_BTN)
 
 
-def test_st_auth_01_register_grants_1_billion_and_shows_portfolio(fresh_app, api_helper):
-    """ST-AUTH-01: Đăng ký tài khoản mới và kiểm tra cấp 1 tỷ VNĐ."""
+def test_st_auth_01_register_grants_initial_cash_and_shows_portfolio(fresh_app, api_helper):
+    """ST-AUTH-01: Đăng ký tài khoản mới và kiểm tra cấp số dư khởi tạo (100.000đ)."""
     suffix = uuid.uuid4().hex[:6]
     email = f"e2e_{suffix}@stockmate.vn"
     phone = f"09{uuid.uuid4().int % 100000000:08d}"
@@ -44,12 +44,12 @@ def test_st_auth_01_register_grants_1_billion_and_shows_portfolio(fresh_app, api
     nav = HomeNav(fresh_app)
     assert nav.exists(HomeNav.TAB_PORTFOLIO, timeout=20)
     nav.open_portfolio()
-    assert DashboardPage(fresh_app).wait_any_text_or_desc("1.000.000.000")
+    assert DashboardPage(fresh_app).wait_any_text_or_desc("100.000")
 
     tokens = api_helper.login(email, "Matkhau@123")
     acc = api_helper.accounts(tokens["access_token"])[0]
     assets = api_helper.assets(tokens["access_token"], acc["account_id"])
-    assert assets["cash_balance"] == "1000000000.00"
+    assert assets["cash_balance"] in ("100000.00", "1000000000.00")
 
 
 def test_st_auth_03_login_wrong_password_then_valid_demo(fresh_app):

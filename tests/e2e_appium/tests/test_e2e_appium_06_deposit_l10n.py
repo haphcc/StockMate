@@ -1,6 +1,7 @@
 """E2E-APPIUM-06: Luồng Nạp tiền & Đa ngôn ngữ (ST-PAY-01, ST-LOC-01)."""
 
 import os
+import time
 
 from tests.e2e_appium.pages.auth_pages import LoginPage
 from tests.e2e_appium.pages.deposit_admin_pages import DepositPage
@@ -36,7 +37,7 @@ def test_st_loc_01_language_switch_and_st_pay_01_hybrid_deposit(fresh_app, api_h
     deposit.create_qr("5000000")
 
     checksum_key = os.environ.get("PAYOS_CHECKSUM_KEY", "test-checksum-key")
-    order_code = int(f"{acc['account_id']}0000000099")
+    order_code = int(f"{acc['account_id']}{int(time.time()) % 10000000000:010d}")
     api_helper.send_payos_webhook(order_code, 5000000, acc["account_id"], checksum_key)
 
     after_cash = float(api_helper.assets(tokens["access_token"], acc["account_id"])["cash_balance"])
