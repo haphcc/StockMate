@@ -54,14 +54,37 @@ python scripts/seed_demo.py
 
 ## 2. Chạy ứng dụng Flutter Mobile (Frontend)
 
-Từ thư mục gốc của repo:
+### Khởi chạy máy ảo `Medium_Phone` trên Desktop (chuẩn bị thuyết trình)
+Mở PowerShell từ máy tính của bạn và chạy một trong hai lệnh sau:
 
-```powershell
-cd mobile
-flutter pub get
-flutter run
-```
-*(Nếu dùng máy ảo Android emulator, kết nối API backend qua địa chỉ `http://10.0.2.2:8000`)*.
+* **Cách 1 (qua Flutter CLI — ngắn gọn):**
+  ```powershell
+  flutter emulators --launch Medium_Phone
+  ```
+* **Cách 2 (gọi trực tiếp Android SDK Emulator — không dùng snapshot cũ):**
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone -no-snapshot -no-boot-anim
+  ```
+
+*(Nếu báo lỗi AVD đang bị khóa bởi tiến trình cũ, tắt tiến trình emulator cũ trước rồi chạy lại: `Get-Process -Name "qemu-system-x86_64","emulator" -ErrorAction SilentlyContinue | Stop-Process -Force`).*
+
+### Mở ứng dụng ngay trên `Medium_Phone`
+1. **Khởi động Backend API** (cổng `8000` để máy ảo kết nối qua `http://10.0.2.2:8000`):
+   ```powershell
+   cd backend
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+2. **Mở app đã cài sẵn hoặc chạy từ source:**
+   * APK debug mới nhất (`mobile\build\app\outputs\flutter-apk\app-debug.apk`) đã được build và cài sẵn (`vn.stockmate.stockmate`), bạn có thể bấm biểu tượng **StockMate** trên màn hình máy ảo hoặc chạy nhanh từ PowerShell:
+     ```powershell
+     & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell monkey -p vn.stockmate.stockmate -c android.intent.category.LAUNCHER 1
+     ```
+   * Hoặc build & chạy trực tiếp ở chế độ dev từ thư mục gốc của repo:
+     ```powershell
+     cd mobile
+     flutter pub get
+     flutter run
+     ```
 
 ---
 

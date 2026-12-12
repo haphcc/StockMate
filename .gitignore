@@ -19,6 +19,7 @@ build/
 # Dump / backup cua database
 *.dump
 *.bak
+reports/
 
 /dump
 
