@@ -62,3 +62,74 @@ flutter pub get
 flutter run
 ```
 *(Nếu dùng máy ảo Android emulator, kết nối API backend qua địa chỉ `http://10.0.2.2:8000`)*.
+
+---
+
+## 3. Chạy các bộ kiểm thử (Tests)
+
+### 3.1. Backend Unit Tests (`backend/tests/unit`)
+> [!NOTE]
+> Một số test trong `test_admin.py` và `test_trading.py` kết nối tới database PostgreSQL cấu hình trong `backend/.env` và dùng tài khoản demo (`bich.tran@gmail.com` / `Matkhau@123`).
+
+Từ thư mục `backend/`:
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest tests/unit -v
+```
+
+### 3.2. Backend Integration Tests (`backend/tests/integration`)
+Bộ test này tạo database PostgreSQL tạm từ biến môi trường `TEST_DATABASE_URL` (nếu không đặt biến này, các test sẽ bị `SKIPPED`).
+
+Từ thư mục `backend/`:
+```powershell
+cd backend
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:<MAT_KHAU_POSTGRES>@localhost:5432/postgres"
+.\.venv\Scripts\python.exe -m pytest tests/integration -v
+```
+
+### 3.3. Mobile Flutter Tests (`mobile/test`)
+Từ thư mục `mobile/`:
+```powershell
+cd mobile
+flutter test
+```
+
+### 3.4. System E2E Tests (`tests/e2e_appium`)
+Xem chi tiết tại [tests/e2e_appium/README.md](tests/e2e_appium/README.md). Cần chuẩn bị các thành phần sau (mở ở các terminal riêng):
+
+1. **PostgreSQL** đang chạy và đã seed dữ liệu (`alembic upgrade head` + `python scripts/seed_demo.py`).
+2. **FastAPI Backend** chạy trên cổng `8000`:
+   ```powershell
+   cd backend
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+3. **Build APK debug** (nếu vừa sửa code Flutter):
+   ```powershell
+   cd mobile
+   flutter build apk --debug
+   ```
+4. **Android Emulator** đang chạy (`adb devices` hiển thị `device`):
+   ```powershell
+   $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+   & "$sdk\emulator\emulator.exe" -avd Medium_Phone -no-snapshot -no-boot-anim
+   ```
+5. **Appium Server** chạy trên cổng `4723` (cần export `ANDROID_HOME` và `ANDROID_SDK_ROOT`; trên PowerShell dùng `appium.cmd` nếu `appium.ps1` bị chặn ExecutionPolicy):
+   ```powershell
+   $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+   $env:ANDROID_HOME = $sdk
+   $env:ANDROID_SDK_ROOT = $sdk
+   $env:PATH = "$sdk\platform-tools;$env:PATH"
+   appium.cmd --port 4723
+   ```
+
+Sau khi đủ 5 bước trên, chạy E2E tests từ thư mục gốc của repo:
+```powershell
+$sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+$env:PATH = "$sdk\platform-tools;$env:PATH"
+.\backend\.venv\Scripts\python.exe -m pytest tests/e2e_appium -v
+```
+
+*(Tùy chọn xuất báo cáo HTML & JUnit XML)*:
+```powershell
+.\backend\.venv\Scripts\python.exe -m pytest tests/e2e_appium -v --html=reports/appium_report.html --self-contained-html --junitxml=reports/appium_junit.xml
+```
