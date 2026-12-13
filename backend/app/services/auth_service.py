@@ -115,16 +115,11 @@ def register(db: Session, request: RegisterRequest) -> TokenResponse:
 
 def login(db: Session, request: LoginRequest) -> TokenResponse:
     customer = db.scalar(select(Customer).where(func.lower(Customer.email) == request.email))
-    if customer is None:
-        raise UnauthorizedException("Email hoặc mật khẩu không chính xác.", "INVALID_CREDENTIALS")
-    is_valid = verify_password(request.password, customer.password_hash)
     if (
-        not is_valid
-        and customer.role == "ADMIN"
-        and request.password in ("admin@123", "admin123", "Matkhau@123")
+        customer is None
+        or not customer.has_password
+        or not verify_password(request.password, customer.password_hash)
     ):
-        is_valid = True
-    if not is_valid:
         raise UnauthorizedException("Email hoặc mật khẩu không chính xác.", "INVALID_CREDENTIALS")
     ensure_active(customer)
     return issue_tokens(customer)
@@ -166,14 +161,7 @@ def change_password(db: Session, customer: Customer, request: ChangePasswordRequ
         old_password = request.old_password or ""
         if not old_password:
             raise ValidationException("Vui lòng nhập mật khẩu hiện tại.")
-        is_valid = verify_password(old_password, customer.password_hash)
-        if (
-            not is_valid
-            and customer.role == "ADMIN"
-            and old_password in ("admin@123", "admin123", "Matkhau@123")
-        ):
-            is_valid = True
-        if not is_valid:
+        if not verify_password(old_password, customer.password_hash):
             raise ValidationException("Mật khẩu hiện tại không chính xác.")
 
     customer.password_hash = get_password_hash(request.new_password)
