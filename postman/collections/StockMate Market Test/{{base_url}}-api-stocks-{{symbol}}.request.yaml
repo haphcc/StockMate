@@ -1,0 +1,15 @@
+$kind: http-request
+name: "{{base_url}}/api/stocks/{{symbol}}"
+description: ""
+url: "{{base_url}}/api/stocks/{{symbol}}?live=true"
+method: GET
+queryParams:
+  - key: live
+    value: "true"
+    disabled: false
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+order: 3000

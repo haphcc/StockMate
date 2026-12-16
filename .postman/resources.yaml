@@ -1,0 +1,19 @@
+# Use this workspace to collaborate
+workspace:
+  id: b07c37f6-55ea-4f86-8325-4bb15c070be4
+
+localResources:
+  specs:
+    - ../backend/openapi.json
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+cloudResources:
+  collections:
+    ../postman/collections/Performance Test Sample Collection: 53588557-4b004890-7625-4704-ada7-e8a488efa639
+    ../postman/collections/StockMate Market Test: 53588557-36c54585-c0b1-4ec1-b29d-519258f815ae
+  environments:
+    ../postman/environments/StockMate Local.environment.yaml: 53588557-50516370-83c2-4034-84ae-db5863952996
+  specs:
+    ../backend/openapi.json: 0f5870f5-783b-442e-b98b-41cc2713e94d
+  globals:
+    ../postman/globals/workspace.globals.yaml: 5c7e6311-3f25-431a-8457-d43ff1e18194

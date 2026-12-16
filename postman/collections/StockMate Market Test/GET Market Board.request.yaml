@@ -1,0 +1,107 @@
+$kind: http-request
+description: ""
+url: "{{base_url}}/api/market/board?live=true&exchange=HOSE&page=1&page_size=20"
+method: GET
+queryParams:
+  - key: live
+    value: "true"
+    disabled: false
+    description: ""
+  - key: exchange
+    value: HOSE
+    disabled: false
+    description: ""
+  - key: page
+    value: "1"
+    disabled: false
+    description: ""
+  - key: page_size
+    value: "20"
+    disabled: false
+    description: ""
+  - key: q
+    value: FPT
+    disabled: true
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+scripts:
+  - type: afterResponse
+    code: |
+      
+      const body = pm.response.json();
+
+      const records = Array.isArray(body)
+          ? body
+          : body.items || body.data || body.results || body.stocks || [];
+
+      const symbol = pm.environment.get("symbol");
+
+      const stock = records.find(
+          item => (item.stock_symbol || item.symbol) === symbol
+      ) || records[0];
+
+      const now = Date.now();
+
+      const previousPrice = pm.environment.get("prev_price");
+      const previousTime = Number(
+          pm.environment.get("prev_response_at") || 0
+      );
+
+      const price = stock
+          ? stock.market_price ?? stock.current_price ?? stock.price
+          : undefined;
+
+      const timestamp = stock
+          ? stock.updated_at ??
+            stock.last_updated ??
+            stock.quote_time ??
+            stock.timestamp
+          : undefined;
+
+      console.log("========== MARKET REFRESH TEST ==========");
+      console.log("Time:", new Date(now).toISOString());
+      console.log("Response time:", pm.response.responseTime, "ms");
+
+      if (stock) {
+          console.log("Symbol:", stock.stock_symbol || stock.symbol);
+          console.log("Price:", price);
+          console.log("Data source:", stock.data_source);
+          console.log("Is stale:", stock.is_stale);
+          console.log("Source timestamp:", timestamp);
+      }
+
+      if (previousTime) {
+          console.log(
+              "Interval since previous response:",
+              now - previousTime,
+              "ms"
+          );
+      }
+
+      if (previousPrice !== undefined && price !== undefined) {
+          console.log(
+              "Price changed:",
+              String(previousPrice) !== String(price)
+          );
+      }
+
+      pm.test("HTTP status is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Response time below 200ms", function () {
+          pm.expect(pm.response.responseTime).to.be.below(200);
+      });
+
+      if (price !== undefined) {
+          pm.environment.set("prev_price", String(price));
+      }
+
+      pm.environment.set("prev_response_at", String(now));
+
+      console.log("=========================================");
+    language: text/javascript
+order: 2000

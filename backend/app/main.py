@@ -3,6 +3,9 @@
 FastAPI application entry point, CORS middleware, and route mounting.
 """
 
+import logging
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -10,6 +13,22 @@ from app.api.v1.api import api_router
 from app.api.v1.endpoints import health
 from app.core.config import settings
 from app.core.errors import register_error_handlers
+
+
+def _configure_app_logging() -> None:
+    """Ensure app.* loggers emit INFO logs with timestamps when running under Uvicorn."""
+    app_logger = logging.getLogger("app")
+    app_logger.setLevel(logging.INFO)
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    if not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+        app_logger.addHandler(handler)
+    app_logger.propagate = False
+
+
+_configure_app_logging()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

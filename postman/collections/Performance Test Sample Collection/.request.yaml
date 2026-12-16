@@ -1,0 +1,54 @@
+$kind: http-request
+name: ""
+url: "{{base_url}}/api/market/board?exchange=HOSE&page=1&page_size=20"
+method: GET
+queryParams:
+  - key: live
+    value: "true"
+    disabled: true
+    description: ""
+  - key: exchange
+    value: HOSE
+    disabled: false
+    description: ""
+  - key: page
+    value: "1"
+    disabled: false
+    description: ""
+  - key: page_size
+    value: "20"
+    disabled: false
+    description: ""
+auth:
+  type: bearer
+  credentials:
+    token: "{{access_token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200", function () {
+          pm.response.to.have.status(200);
+      });
+
+      pm.test("Response time is less than 500ms", function () {
+          pm.expect(pm.response.responseTime).to.be.below(500);
+      });
+
+      pm.test("Response body is valid JSON and contains items array", function () {
+          const jsonData = pm.response.json();
+          pm.expect(jsonData).to.be.an('object');
+          pm.expect(jsonData).to.have.property('items');
+          pm.expect(jsonData.items).to.be.an('array');
+      });
+
+      pm.test("Items have required fields", function () {
+          const jsonData = pm.response.json();
+          if (jsonData.items.length > 0) {
+              const item = jsonData.items[0];
+              pm.expect(item).to.have.property('stock_symbol');
+              pm.expect(item).to.have.property('company_name');
+              pm.expect(item).to.have.property('exchange', 'HOSE');
+          }
+      });
+    language: text/javascript
+order: 1000

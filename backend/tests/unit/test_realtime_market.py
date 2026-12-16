@@ -384,3 +384,66 @@ def test_fetch_live_market_indices_aggregates_hose_and_hnx_without_vn30_double_c
             "floor": 12,
         }
     clear_live_quote_cache()
+
+
+def test_exchange_cache_logging_hit_miss_and_refresh(caplog):
+    import logging
+
+    clear_live_quote_cache()
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "code": "SUCCESS",
+        "data": [
+            {
+                "stockSymbol": "FPT",
+                "matchedPrice": 120000,
+                "refPrice": 118000,
+                "ceiling": 126200,
+                "floor": 109800,
+                "nmTotalTradedQty": 100000,
+            }
+        ],
+    }
+
+    clock_values = iter([10.0, 10.1, 10.2, 10.2, 11.0, 13.0, 13.1, 13.2, 13.2])
+
+    with (
+        caplog.at_level(logging.INFO, logger="app.services.realtime_market"),
+        patch(
+            "app.services.realtime_market.time.monotonic", side_effect=lambda: next(clock_values)
+        ),
+        patch("httpx.Client.get", return_value=mock_response) as mock_get,
+    ):
+        # 1. Cold miss -> SSI request -> Cache refresh
+        quotes_1 = fetch_live_quotes_by_exchange(["HOSE"])
+        assert "FPT" in quotes_1
+        assert mock_get.call_count == 1
+        assert "[CACHE MISS] exchange=hose reason=cold" in caplog.text
+        assert (
+            "[SSI REQUEST] GET https://iboard-query.ssi.com.vn/stock/exchange/hose status=200"
+            in caplog.text
+        )
+        assert "[CACHE REFRESH] exchange=hose items=1 ttl=2.0s" in caplog.text
+
+        # 2. Within 2s TTL -> Cache hit (no SSI request)
+        caplog.clear()
+        quotes_2 = fetch_live_quotes_by_exchange(["HOSE"])
+        assert "FPT" in quotes_2
+        assert mock_get.call_count == 1
+        assert "[CACHE HIT] exchange=hose" in caplog.text
+        assert "[SSI REQUEST]" not in caplog.text
+
+        # 3. After 2s TTL -> Expired miss -> SSI request -> Cache refresh
+        caplog.clear()
+        quotes_3 = fetch_live_quotes_by_exchange(["HOSE"])
+        assert "FPT" in quotes_3
+        assert mock_get.call_count == 2
+        assert "[CACHE MISS] exchange=hose reason=expired" in caplog.text
+        assert (
+            "[SSI REQUEST] GET https://iboard-query.ssi.com.vn/stock/exchange/hose status=200"
+            in caplog.text
+        )
+        assert "[CACHE REFRESH] exchange=hose items=1 ttl=2.0s" in caplog.text
+
+    clear_live_quote_cache()

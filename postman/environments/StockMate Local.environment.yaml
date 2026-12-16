@@ -1,0 +1,12 @@
+name: StockMate Local
+values:
+  - key: base_url
+    value: 'http://localhost:8000'
+  - key: access_token
+    value: ''
+  - key: symbol
+    value: ''
+  - key: prev_price
+    value: ''
+  - key: prev_response_at
+    value: ''
