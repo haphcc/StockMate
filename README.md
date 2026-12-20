@@ -106,7 +106,7 @@ Bộ test này tạo database PostgreSQL tạm từ biến môi trường `TEST_
 Từ thư mục `backend/`:
 ```powershell
 cd backend
-$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:<MAT_KHAU_POSTGRES>@localhost:5432/postgres"
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:h4c4122005@localhost:5432/postgres"
 .\.venv\Scripts\python.exe -m pytest tests/integration -v
 ```
 
